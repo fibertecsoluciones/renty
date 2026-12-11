@@ -1,0 +1,29 @@
+/* Renty · versión para computadora (900 px o más) */
+@media(min-width:900px){
+  body{background:var(--bg)}
+  .app{max-width:none;padding:0 0 0 236px;min-height:100vh}
+  header.top{padding:16px 32px}
+  main{padding-top:12px!important}
+  main{max-width:1240px;padding:0 32px 40px}
+  .stats{grid-template-columns:repeat(3,minmax(0,240px))}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+  .cols.cc{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);margin-top:20px}
+  .gc{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+  .gc .card{margin:0}
+  nav.bot{top:0;bottom:0;left:0;transform:none;width:236px;grid-template-columns:1fr;align-content:start;border-top:0;border-right:1px solid var(--line);padding:20px 14px;gap:4px}
+  nav.bot button{grid-auto-flow:column;justify-content:start;align-items:center;gap:12px;font-size:16px;padding:10px 14px;border-radius:12px;min-height:48px}
+  nav.bot button.on{background:var(--pan)}
+  nav.bot [data-act=nuevo]{order:-1;padding:0;margin-bottom:14px}
+  nav.bot .fab{margin:0;width:206px;height:52px;border-radius:14px;display:flex;gap:8px;font-weight:600;font-size:16px}
+  nav.bot .fab svg{width:22px;height:22px}
+  .fl{display:inline}
+  .cal button{min-height:104px;justify-items:start;padding:8px;text-align:left}
+  .cal .ds{display:none}
+  .cal .cn{display:grid;gap:3px;width:100%}
+  .cal .cn em{font-style:normal;font-size:12px;font-weight:600;border-radius:6px;padding:1px 6px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cal button.sel .cn em{background:#fff}
+  .sheet .box{left:auto;right:0;width:560px;max-width:none;margin:0}
+  .modal{align-items:center}.modal .mb{border-radius:20px}
+  .toast{bottom:28px}
+}
+@media(min-width:900px){nav.bot .rbrand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;order:-2}nav.bot .rbrand svg{width:36px;height:36px}}

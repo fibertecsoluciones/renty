@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renty</title>
+<meta name="theme-color" content="#4f46e5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2040%2040%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22rg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234f46e5%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237c3aed%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2211%22%20fill%3D%22url%28%23rg%29%22/%3E%3Cpath%20d%3D%22M14%2029V11h7.5a5.5%205.5%200%200%201%200%2011H14M21%2022l7%207%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%223.6%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2229%22%20cy%3D%2211.5%22%20r%3D%222.6%22%20fill%3D%22%23a5f3fc%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/componentes.css">
+<link rel="stylesheet" href="/css/escritorio.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo" id="hdLogo"></div>
+    <div class="grow"><h1 id="hdName">Rentas Festeja</h1><p id="hdSub">Mobiliario para eventos</p></div>
+    <button class="icon-btn" id="btnBuscar" aria-label="Buscar pedido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+    <button class="icon-btn" id="btnAjustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <main id="view"><p>Cargando…</p></main>
+  <nav class="bot" aria-label="Secciones">
+    <div class="rbrand"><svg viewBox="0 0 40 40"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#rg)"/><path d="M14 29V11h7.5a5.5 5.5 0 0 1 0 11H14M21 22l7 7" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="29" cy="11.5" r="2.6" fill="#a5f3fc"/></svg><b>Renty</b></div>
+    <button data-go="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoy</button>
+    <button data-go="pedidos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Pedidos</button>
+    <button data-act="nuevo" aria-label="Nuevo pedido"><span class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="fl">Nuevo pedido</span></span></button>
+    <button data-go="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+    <button data-go="catalogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 10h14v3H5zM7 13v8M17 13v8M8 10V4h8v6"/></svg>Catálogo</button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
+<div class="modal" id="modal"><div class="mb" id="modalBox"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="login" id="login"></div>
+<div class="modal tourm" id="tour"><div class="mb" id="tourBox"></div></div>
+
+<script src="/js/utilidades.js"></script>
+<script src="/js/datos/semilla.js"></script>
+<script src="/js/datos/store.js"></script>
+<script src="/js/reglas.js"></script>
+<script src="/js/ui/comun.js"></script>
+<script src="/js/ui/componentes.js"></script>
+<script src="/js/pantallas/hoy.js"></script>
+<script src="/js/ui/planes.js"></script>
+<script src="/js/pantallas/carga.js"></script>
+<script src="/js/pantallas/pedidos.js"></script>
+<script src="/js/pantallas/agenda.js"></script>
+<script src="/js/pantallas/catalogo.js"></script>
+<script src="/js/pantallas/pedido-form.js"></script>
+<script src="/js/pantallas/pedido-detalle.js"></script>
+<script src="/js/servicios/nota-pdf.js"></script>
+<script src="/js/pantallas/ajustes.js"></script>
+<script src="/js/ui/eventos.js"></script>
+<script src="/js/ui/recorrido.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
