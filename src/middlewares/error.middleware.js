@@ -6,8 +6,9 @@ function noEncontrado(req, res) {
 
 // eslint-disable-next-line no-unused-vars
 function manejarError(err, req, res, next) {
-  console.error('[renty]', err);
-  res.status(err.status || 500).json({error: err.status ? err.message : 'Error del servidor'});
+  if (err.type === 'entity.parse.failed') return res.status(400).json({error: 'JSON no válido'});
+  if (!err.status) console.error('[renty]', err);
+  res.status(err.status || 500).json({error: err.status ? err.message : 'Error del servidor', ...(err.detalle ? {detalle: err.detalle} : {})});
 }
 
 module.exports = {noEncontrado, manejarError};

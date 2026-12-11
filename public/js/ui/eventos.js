@@ -31,10 +31,12 @@ document.addEventListener('click', async e => {
     case 'item-guardar': {
       const nom = $('#iNom').value.trim(), stock = Math.max(0, parseInt($('#iStock').value, 10) || 0), precio = Math.max(0, Number($('#iPre').value) || 0);
       if (!nom) { toast('Escribe el nombre del artículo'); break; }
-      Store.saveItem({id: id || uid(), nombre: nom, cat: $('#iCat').value.trim() || 'Otros', stock, precio, repo: Math.max(0, Number($('#iRepo').value) || 0)});
-      toast('Artículo guardado'); closeSheet(); break;
+      b.disabled = true;
+      try { await Store.saveItem({id: id || null, nombre: nom, cat: $('#iCat').value.trim() || 'Otros', stock, precio, repo: Math.max(0, Number($('#iRepo').value) || 0)}); toast('Artículo guardado'); closeSheet(); }
+      catch (e) { b.disabled = false; toast(e.message); }
+      break;
     }
-    case 'mas': case 'menos': { const c = (draft.lineas.find(l => l.item === b.dataset.i) || {}).cant || 0; setCant(b.dataset.i, Math.max(0, c + (a === 'mas' ? 1 : -1)), true); break; }
+    case 'mas': case 'menos': { const c = (draft.lineas.find(l => String(l.item) === b.dataset.i) || {}).cant || 0; setCant(b.dataset.i, Math.max(0, c + (a === 'mas' ? 1 : -1)), true); break; }
     case 'antpct': { readForm(); const t = totales({...draft, pagos: []}).total; draft._ant = Math.round(t * Number(b.dataset.p) / 100 / 10) * 10; if (b.dataset.p === '100') draft._ant = t; $('#fAn').value = draft._ant; syncForm(false); break; }
     case 'ped-guardar': guardarPedido(); break;
     case 'editar': editarPedido(id); break;
@@ -50,17 +52,19 @@ document.addEventListener('click', async e => {
     case 'f-ev': readForm(); draft.evento = b.dataset.e; document.querySelectorAll('[data-act=f-ev]').forEach(c => c.classList.toggle('on', c === b)); break;
     case 'f-ant': readForm(); draft._ant = Number(b.dataset.v); $('#fAn').value = draft._ant; document.querySelectorAll('[data-act=f-ant]').forEach(c => c.classList.toggle('on', c === b)); syncForm(false); break;
     case 'cotizar': {
-      readForm(); const c = draft; c.id = uid(); c.estado = 'Cotización'; c.hist = [{e: 'Cotización', f: today()}]; delete c._ant; delete c._step;
-      Store.savePedido(c); draft = null; verPedido(c.id); exito('Cotización lista', 'No se apartó nada del inventario. Mándala por WhatsApp y, si el cliente acepta, la conviertes en pedido con un toque.', c); break; }
+      readForm(); b.disabled = true;
+      try { const c = await Store.crearPedido({...draft, estado: 'Cotización', _ant: 0}); draft = null; verPedido(c.id); exito('Cotización lista', 'No se apartó nada del inventario. Mándala por WhatsApp y, si el cliente acepta, la conviertes en pedido con un toque.', c); }
+      catch (e) { b.disabled = false; $('#fErr').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; }
+      break; }
     case 'convertir': { draft = JSON.parse(JSON.stringify(Store.pedido(id))); draft._conv = true; draft._ant = 0; draft._step = draft.cliente.nombre && draft.cliente.tel.length >= 10 ? 3 : 2; formPedido(); break; }
-    case 'borrar-cot': ask('Borrar cotización', 'La cotización se elimina de la lista.', 'Borrar', () => { Store.data.pedidos = Store.pedidos.filter(x => x.id !== id); Store.save(); toast('Cotización borrada'); closeSheet(); }); break;
+    case 'borrar-cot': ask('Borrar cotización', 'La cotización se elimina de la lista.', 'Borrar', () => Store.borrarPedido(id).then(() => { toast('Cotización borrada'); closeSheet(); }).catch(e => toast(e.message))); break;
     case 'danos': verDanos(id); break;
     case 'd-mas': case 'd-menos': { const el = document.getElementById('d-' + b.dataset.i); el.value = Math.min(Number(el.dataset.max), Math.max(0, (parseInt(el.value, 10) || 0) + (a === 'd-mas' ? 1 : -1))); sumDanos(); break; }
     case 'danos-guardar': {
       const p = Store.pedido(id), cargos = [];
-      document.querySelectorAll('#dBody input').forEach(el => { const cant = Math.min(Number(el.dataset.max), Math.max(0, parseInt(el.value, 10) || 0)); if (cant) { const it = el.id.slice(2); cargos.push({item: it, cant, monto: cant * Number(el.dataset.repo), n: Store.item(it)?.nombre || it}); } });
+      document.querySelectorAll('#dBody input').forEach(el => { const cant = Math.min(Number(el.dataset.max), Math.max(0, parseInt(el.value, 10) || 0)); if (cant) { const it = Number(el.id.slice(2)); cargos.push({item: it, cant, monto: cant * Number(el.dataset.repo), n: Store.item(it)?.nombre || it}); } });
       cambiar(id, x => { x.cargos = cargos; if (x.estado === 'Liquidado' && totales(x).saldo > 0) { x.estado = 'Recolectado'; x.hist.push({e: 'Recolectado', f: today()}); } }, cargos.length ? `Se sumaron ${money(cargos.reduce((s, c) => s + c.monto, 0))} al saldo` : 'Sin daños ni faltantes'); break; }
-    case 'mas10': { const c = (draft.lineas.find(l => l.item === b.dataset.i) || {}).cant || 0; setCant(b.dataset.i, c + 10, true); break; }
+    case 'mas10': { const c = (draft.lineas.find(l => String(l.item) === b.dataset.i) || {}).cant || 0; setCant(b.dataset.i, c + 10, true); break; }
     case 'abono': { const p = Store.pedido(id), s = totales(p).saldo;
       ask('Registrar abono', `Saldo actual ${money(s)}.`, 'Guardar abono', () => { const m = Math.min(s, Math.max(0, Number($('#mAbono').value) || 0)); if (!m) return; p.pagos.push({m, f: today(), n: 'Abono'}); Store.savePedido(p); toast(`Abono de ${money(m)} registrado`); verPedido(id); },
         `<input id="mAbono" type="number" inputmode="decimal" min="0" value="${s}" aria-label="Monto del abono" style="margin-bottom:6px">`); break; }
@@ -82,12 +86,14 @@ document.addEventListener('click', async e => {
     }
     case 'aj-guardar': {
       const n = Store.negocio;
-      Store.saveNegocio({...n, nombre: $('#aNom').value.trim() || n.nombre, giro: $('#aGiro').value.trim(), tel: $('#aTel').value.trim(), dir: $('#aDir').value.trim(), clausulas: $('#aCla').value.trim() || CLAUSULAS});
-      toast('Ajustes guardados'); closeSheet(); break;
+      b.disabled = true;
+      try { await Store.saveNegocio({...n, nombre: $('#aNom').value.trim() || n.nombre, giro: $('#aGiro').value.trim(), tel: $('#aTel').value.trim(), dir: $('#aDir').value.trim(), clausulas: $('#aCla').value.trim() || CLAUSULAS}); toast('Ajustes guardados'); closeSheet(); }
+      catch (e) { b.disabled = false; toast(e.message); }
+      break;
     }
-    case 'sinlogo': Store.negocio.logo = ''; Store.save(); header(); verAjustes(); break;
+    case 'sinlogo': Store.saveNegocio({...Store.negocio, logo: ''}).then(() => { header(); verAjustes(); }).catch(e => toast(e.message)); break;
     case 'salir': fetch('/api/logout', {method: 'POST', credentials: 'same-origin'}).finally(() => location.reload()); break;
-    case 'reset': ask('Reiniciar demo', 'Se borran tus cambios y se cargan otra vez los pedidos de ejemplo con fechas de hoy.', 'Reiniciar', () => { Store.reset(); semDia = today(); calSel = today(); calMes = today().slice(0, 7); filtro = 'Pendientes'; busca = ''; toast('Demo reiniciada'); closeSheet(); }); break;
+    case 'reset': ask('Reiniciar demo', 'Se borran tus cambios y se cargan otra vez los pedidos de ejemplo con fechas de hoy.', 'Reiniciar', async () => { try { await Store.reset(); } catch (e) { toast(e.message); return; } semDia = today(); calSel = today(); calMes = today().slice(0, 7); filtro = 'Pendientes'; busca = ''; toast('Demo reiniciada'); closeSheet(); }); break;
     case 'm-no': closeModal(); break;
     case 'tour-sig': if (tourI < TOUR.length - 1) showTour(tourI + 1); else finTour(); break;
     case 'tour-fin': finTour(); break;

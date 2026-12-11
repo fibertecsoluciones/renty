@@ -28,8 +28,8 @@ function verAjustes() {
       const s = Math.min(1, 240 / Math.max(img.width, img.height));
       const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      Store.negocio.logo = c.toDataURL('image/png'); Store.save(); URL.revokeObjectURL(url);
-      header(); verAjustes(); toast('Logo actualizado');
+      URL.revokeObjectURL(url);
+      Store.saveNegocio({...Store.negocio, logo: c.toDataURL('image/png')}).then(() => { header(); verAjustes(); toast('Logo actualizado'); }).catch(e => toast(e.message));
     };
     img.src = url;
   });

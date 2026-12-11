@@ -1,52 +1,48 @@
 'use strict';
-// Conexión a datos: Postgres si hay DATABASE_URL (Railway); si no, un archivo JSON local.
+// Conexión a Postgres, transacciones y migraciones.
 const fs = require('fs');
 const path = require('path');
+const {Pool, types} = require('pg');
 const env = require('./env');
 
-function archivoLocal() {
-  const file = env.dataFile || path.join(__dirname, '..', '..', 'data', 'renty.json');
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  let docs = {};
-  try { docs = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { docs = {}; }
-  return {
-    tipo: 'archivo local',
-    async init() {},
-    async leer(id) { return docs[id] || null; },
-    async guardar(id, data) {
-      docs[id] = data;
-      const tmp = file + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(docs));
-      fs.renameSync(tmp, file);
-    }
-  };
+// Fechas (date) como texto 'AAAA-MM-DD' y montos (numeric) como número
+types.setTypeParser(1082, v => v);
+types.setTypeParser(1700, v => parseFloat(v));
+
+const local = /localhost|127\.0\.0\.1|\.railway\.internal/.test(env.databaseUrl);
+const pool = new Pool({connectionString: env.databaseUrl, ssl: local ? false : {rejectUnauthorized: false}});
+
+const query = (text, params) => pool.query(text, params);
+
+async function transaccion(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const r = await fn(client);
+    await client.query('commit');
+    return r;
+  } catch (e) {
+    await client.query('rollback').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
-function postgres(url) {
-  const {Pool} = require('pg');
-  const local = /localhost|127\.0\.0\.1|\.railway\.internal/.test(url);
-  const pool = new Pool({connectionString: url, ssl: local ? false : {rejectUnauthorized: false}});
-  return {
-    tipo: 'Postgres',
-    async init() {
-      await pool.query(`create table if not exists renty_docs (
-        id text primary key,
-        data jsonb not null,
-        updated_at timestamptz not null default now()
-      )`);
-    },
-    async leer(id) {
-      const r = await pool.query('select data from renty_docs where id = $1', [id]);
-      return r.rows[0] ? r.rows[0].data : null;
-    },
-    async guardar(id, data) {
-      await pool.query(
-        `insert into renty_docs (id, data, updated_at) values ($1, $2, now())
-         on conflict (id) do update set data = excluded.data, updated_at = now()`,
-        [id, data]
-      );
-    }
-  };
+// Aplica en orden los archivos de /migrations que aún no se han corrido.
+async function migrar() {
+  await query('create table if not exists schema_migrations (nombre text primary key, aplicada_en timestamptz not null default now())');
+  const dir = path.join(__dirname, '..', '..', 'migrations');
+  const archivos = fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
+  const hechas = new Set((await query('select nombre from schema_migrations')).rows.map(r => r.nombre));
+  for (const f of archivos) {
+    if (hechas.has(f)) continue;
+    await transaccion(async c => {
+      await c.query(fs.readFileSync(path.join(dir, f), 'utf8'));
+      await c.query('insert into schema_migrations (nombre) values ($1)', [f]);
+    });
+    console.log(`[renty] Migración aplicada: ${f}`);
+  }
 }
 
-module.exports = env.databaseUrl ? postgres(env.databaseUrl) : archivoLocal();
+module.exports = {pool, query, transaccion, migrar};

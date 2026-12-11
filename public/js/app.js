@@ -8,16 +8,17 @@ function syncUI(msg) {
 function pedirLogin(err) {
   const box = $('#login');
   box.innerHTML = `<form class="lg-box" id="lgForm"><span class="rhero">${RMARK}<b>Renty</b></span>
-    <label for="lgPass">Contraseña del negocio</label><input id="lgPass" type="password" autocomplete="current-password" required>
+    <label for="lgUser">Usuario</label><input id="lgUser" autocomplete="username" autocapitalize="none" required>
+    <label for="lgPass">Contraseña</label><input id="lgPass" type="password" autocomplete="current-password" required>
     <p class="lg-err" id="lgErr">${esc(err || '')}</p><button class="btn acc full" type="submit">Entrar</button></form>`;
   box.classList.add('open');
   $('#lgForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const r = await fetch('/api/login', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: $('#lgPass').value})}).catch(() => null);
+    const r = await fetch('/api/login', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({usuario: $('#lgUser').value, password: $('#lgPass').value})}).catch(() => null);
     if (r && r.ok) { box.classList.remove('open'); arrancar(); }
     else { const j = r ? await r.json().catch(() => ({})) : {}; $('#lgErr').textContent = j.error || 'No hay conexión'; }
   });
-  setTimeout(() => $('#lgPass')?.focus(), 50);
+  setTimeout(() => $('#lgUser')?.focus(), 50);
 }
 async function arrancar() {
   try {

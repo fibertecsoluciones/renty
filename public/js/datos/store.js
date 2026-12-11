@@ -1,59 +1,134 @@
 'use strict';
-/* Renty · Store: datos del negocio sincronizados con el servidor */
+/* Renty · Store: caché de los datos del negocio y llamadas a la API REST.
+   Las pantallas leen de la caché (rápido) y cada cambio se manda al recurso que toca:
+   /api/pedidos, /api/articulos, /api/negocio, /api/carga. El servidor valida el stock. */
 
-function seedVacio() {
-  const d = seed();
-  return {v: 1, rev: 0, seq: 0, negocio: {...d.negocio, nombre: 'Mi negocio', tel: '', dir: ''}, items: d.items, pedidos: []};
+async function api(metodo, ruta, cuerpo) {
+  const r = await fetch('/api' + ruta, {
+    method: metodo,
+    credentials: 'same-origin',
+    headers: cuerpo ? {'Content-Type': 'application/json'} : {},
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined
+  });
+  if (r.status === 401) { pedirLogin(); throw new Error('Tu sesión se cerró. Entra otra vez.'); }
+  if (r.status === 204) return null;
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || 'No se pudo guardar. Revisa tu conexión.'); e.status = r.status; e.detalle = j.detalle; throw e; }
+  return j;
 }
-/* Datos en el servidor (Node/Express). Se guarda todo el documento del negocio;
-   "rev" evita que un dispositivo pise cambios más nuevos de otro. */
+
+const cuerpoPedido = p => ({
+  tipo: p.estado === 'Cotización' ? 'cotizacion' : 'pedido',
+  cliente: p.cliente, evento: p.evento, ent: p.ent, rec: p.rec,
+  lineas: p.lineas.map(l => ({item: Number(l.item), cant: l.cant, precio: l.precio})),
+  flete: p.flete, notas: p.notas, anticipo: p._ant || 0
+});
+const nucleo = p => JSON.stringify([p.cliente.nombre, p.cliente.tel, p.cliente.dir, p.cliente.ref, p.evento, p.ent, p.rec, Number(p.flete), p.notas,
+  p.lineas.map(l => [Number(l.item), l.cant, Number(l.precio)])]);
+const danosDe = p => JSON.stringify((p.cargos || []).map(c => [Number(c.item), c.cant]).sort());
+const claveCarga = c => `${c.fecha}|${c.modo}|${c.articulo}`;
+
+// Vuelve a pintar lo que se ve si cambió un pedido
+function repintar(id) {
+  if ($('#sheet').classList.contains('open')) { if (id != null && String(sheetDe) === String(id)) verPedido(id); }
+  else render();
+}
+
 const Store = {
-  data: null, demo: false, busy: false, again: false, pend: false,
+  data: null, demo: false, pend: 0, copia: new Map(), cola: new Map(),
+
   async load() {
-    const r = await fetch('/api/datos', {credentials: 'same-origin'});
-    if (r.status === 401) throw new Error('login');
-    if (!r.ok) throw new Error('red');
-    const d = await r.json();
-    if (d) this.data = d;
-    else { this.data = this.demo ? {...seed(), rev: 0} : seedVacio(); await this.push(); }
-  },
-  save() { this.pend = true; syncUI(); clearTimeout(this.t); this.t = setTimeout(() => this.push(), 250); },
-  async push() {
-    if (this.busy) { this.again = true; return; }
-    this.busy = true; this.again = false; this.pend = true; syncUI();
-    try {
-      const r = await fetch('/api/datos', {method: 'PUT', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(this.data)});
-      if (r.status === 401) { this.busy = false; pedirLogin(); return; }
-      if (r.status === 409) { const j = await r.json(); this.data = j.datos; this.pend = false; toast('Otro dispositivo hizo cambios. Ya se actualizó, revisa y vuelve a intentar.'); if (!$('#sheet').classList.contains('open')) render(); }
-      else if (r.ok) { const j = await r.json(); this.data.rev = j.rev; this.pend = false; }
-      else throw new Error('srv');
-    } catch (e) { this.busy = false; syncUI('Sin conexión. Reintentando…'); setTimeout(() => this.push(), 5000); return; }
-    this.busy = false; syncUI();
-    if (this.again) this.push();
+    const [negocio, items, pedidos, carga] = await Promise.all([api('GET', '/negocio'), api('GET', '/articulos'), api('GET', '/pedidos'), api('GET', '/carga')]);
+    this.data = {negocio, items, pedidos, carga: Object.fromEntries(carga.map(c => [claveCarga(c), 1]))};
+    this.copia = new Map(pedidos.map(p => [String(p.id), JSON.stringify(p)]));
   },
   async refrescar() {
-    if (this.busy || this.pend || document.hidden || $('#sheet').classList.contains('open') || $('#modal').classList.contains('open')) return;
-    try {
-      const r = await fetch('/api/datos', {credentials: 'same-origin'});
-      if (r.status === 401) return pedirLogin();
-      const d = r.ok ? await r.json() : null;
-      if (d && Number(d.rev) > Number(this.data.rev || 0)) { this.data = d; render(); }
-    } catch (e) {}
+    if (this.pend || document.hidden || $('#sheet').classList.contains('open') || $('#modal').classList.contains('open')) return;
+    try { const antes = JSON.stringify(this.data); await this.load(); if (JSON.stringify(this.data) !== antes) render(); } catch (e) {}
   },
-  reset() { this.data = {...seed(), rev: this.data.rev}; this.save(); },
+  async trabajo(fn) {
+    this.pend++; syncUI();
+    try { return await fn(); } finally { this.pend--; syncUI(); }
+  },
+
   get negocio() { return this.data.negocio; },
   get items() { return this.data.items; },
   get pedidos() { return this.data.pedidos; },
-  item(id) { return this.data.items.find(i => i.id === id); },
-  pedido(id) { return this.data.pedidos.find(p => p.id === id); },
-  saveItem(it) { const i = this.data.items.findIndex(x => x.id === it.id); if (i >= 0) this.data.items[i] = it; else this.data.items.push(it); this.save(); },
-  savePedido(p) {
-    const i = this.data.pedidos.findIndex(x => x.id === p.id);
-    if (i >= 0) this.data.pedidos[i] = p;
-    else { this.data.seq++; p.folio = (p.estado === 'Cotización' ? 'C-' : 'F-') + String(this.data.seq).padStart(4, '0'); this.data.pedidos.push(p); }
-    this.save();
+  item(id) { return this.data.items.find(i => String(i.id) === String(id)); },
+  pedido(id) { return this.data.pedidos.find(p => String(p.id) === String(id)); },
+
+  poner(p) {
+    const i = this.data.pedidos.findIndex(x => String(x.id) === String(p.id));
+    if (i >= 0) this.data.pedidos[i] = p; else this.data.pedidos.push(p);
+    this.copia.set(String(p.id), JSON.stringify(p));
+    return p;
   },
-  saveNegocio(n) { this.data.negocio = n; this.save(); },
-  carga(k) { return !!(this.data.carga || {})[k]; },
-  toggleCarga(k) { this.data.carga = this.data.carga || {}; if (this.data.carga[k]) delete this.data.carga[k]; else this.data.carga[k] = 1; this.save(); }
+
+  /* Pedidos: altas y ediciones esperan al servidor (para mostrar si no hay stock) */
+  crearPedido(p) { return this.trabajo(async () => this.poner(await api('POST', '/pedidos', cuerpoPedido(p)))); },
+  actualizarPedido(p) { return this.trabajo(async () => this.poner(await api('PUT', `/pedidos/${p.id}`, cuerpoPedido(p)))); },
+  convertir(p) { return this.trabajo(async () => this.poner(await api('POST', `/pedidos/${p.id}/convertir`, cuerpoPedido({...p, estado: 'Apartado'})))); },
+  borrarPedido(id) {
+    return this.trabajo(async () => {
+      await api('DELETE', `/pedidos/${id}`);
+      this.data.pedidos = this.data.pedidos.filter(x => String(x.id) !== String(id));
+      this.copia.delete(String(id));
+    });
+  },
+
+  /* Cambios rápidos (estado, pagos, daños): se ven al instante y se mandan en orden.
+     Se compara con la última copia del servidor para llamar solo a lo que cambió. */
+  savePedido(p) {
+    const i = this.data.pedidos.findIndex(x => String(x.id) === String(p.id));
+    if (i >= 0) this.data.pedidos[i] = p;
+    const id = String(p.id), antes = this.cola.get(id) || Promise.resolve();
+    const run = antes.then(() => this.trabajo(() => this.sincronizar(p))).catch(async e => {
+      toast(e.message);
+      try { this.poner(await api('GET', `/pedidos/${p.id}`)); } catch (x) {}
+      repintar(p.id);
+    });
+    this.cola.set(id, run);
+    return run;
+  },
+  async sincronizar(p) {
+    const old = JSON.parse(this.copia.get(String(p.id)));
+    let res = null;
+    if (nucleo(p) !== nucleo(old)) res = await api('PUT', `/pedidos/${p.id}`, cuerpoPedido(p));
+    for (const pg of old.pagos) if (!p.pagos.some(x => x.id === pg.id)) res = await api('DELETE', `/pedidos/${p.id}/pagos/${pg.id}`);
+    for (const pg of p.pagos) if (pg.id == null) res = await api('POST', `/pedidos/${p.id}/pagos`, {monto: pg.m, concepto: pg.n});
+    if (danosDe(p) !== danosDe(old)) res = await api('PUT', `/pedidos/${p.id}/danos`, {danos: (p.cargos || []).map(c => ({item: Number(c.item), cant: c.cant}))});
+    if (p.estado !== old.estado) res = await api('POST', `/pedidos/${p.id}/estado`, {estado: p.estado});
+    if (res) { this.poner(res); repintar(p.id); }
+  },
+
+  /* Catálogo */
+  saveItem(it) {
+    return this.trabajo(async () => {
+      const cuerpo = {nombre: it.nombre, cat: it.cat, stock: it.stock, precio: it.precio, repo: it.repo};
+      const r = it.id ? await api('PUT', `/articulos/${it.id}`, cuerpo) : await api('POST', '/articulos', cuerpo);
+      const i = this.data.items.findIndex(x => String(x.id) === String(r.id));
+      if (i >= 0) this.data.items[i] = r; else this.data.items.push(r);
+      return r;
+    });
+  },
+
+  /* Negocio */
+  saveNegocio(n) {
+    return this.trabajo(async () => { this.data.negocio = await api('PUT', '/negocio', n); return this.data.negocio; });
+  },
+
+  /* Checklist de carga */
+  carga(k) { return !!this.data.carga[k]; },
+  toggleCarga(k) {
+    const [fecha, modo, articulo] = k.split('|');
+    const hecho = !this.data.carga[k];
+    if (hecho) this.data.carga[k] = 1; else delete this.data.carga[k];
+    this.trabajo(() => api('PUT', '/carga', {fecha, modo, articulo: Number(articulo), hecho})).catch(e => {
+      if (hecho) delete this.data.carga[k]; else this.data.carga[k] = 1;
+      toast(e.message); render();
+    });
+  },
+
+  /* Solo en modo demo */
+  async reset() { await this.trabajo(() => api('POST', '/demo/reiniciar')); await this.load(); }
 };

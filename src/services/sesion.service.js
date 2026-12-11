@@ -1,40 +1,34 @@
 'use strict';
-// Firma y verificación de la cookie de sesión (sin dependencias externas).
+// Cookie de sesión firmada: usuario, negocio y vencimiento.
 const crypto = require('crypto');
 const env = require('../config/env');
 
 const COOKIE = 'renty_sesion';
 const firmar = v => crypto.createHmac('sha256', env.sessionSecret).update(v).digest('hex');
 
-function iguales(a, b) {
-  const ha = crypto.createHash('sha256').update(String(a)).digest();
-  const hb = crypto.createHash('sha256').update(String(b)).digest();
-  return crypto.timingSafeEqual(ha, hb);
-}
-
-function passwordCorrecta(intento) {
-  return !env.password || iguales(intento || '', env.password);
-}
-
 function leerCookie(req) {
   const c = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='));
   return c ? decodeURIComponent(c.slice(COOKIE.length + 1)) : '';
 }
 
-function sesionValida(req) {
-  if (!env.password) return true;
-  const [exp, sig] = leerCookie(req).split('.');
-  if (!exp || !sig || Number(exp) < Date.now()) return false;
-  const ok = firmar(exp);
-  return sig.length === ok.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(ok));
+// Devuelve {usuarioId, negocioId} o null
+function leerSesion(req) {
+  const partes = leerCookie(req).split('.');
+  if (partes.length !== 4) return null;
+  const [uid, nid, exp, sig] = partes;
+  if (Number(exp) < Date.now()) return null;
+  const ok = firmar(`${uid}.${nid}.${exp}`);
+  if (sig.length !== ok.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(ok))) return null;
+  return {usuarioId: Number(uid), negocioId: Number(nid)};
 }
 
-function crearCookie(req) {
+function crearCookie(req, usuarioId, negocioId) {
   const exp = String(Date.now() + env.diasSesion * 864e5);
+  const base = `${usuarioId}.${negocioId}.${exp}`;
   const seguro = req.secure ? '; Secure' : '';
-  return `${COOKIE}=${encodeURIComponent(exp + '.' + firmar(exp))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${env.diasSesion * 86400}${seguro}`;
+  return `${COOKIE}=${encodeURIComponent(base + '.' + firmar(base))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${env.diasSesion * 86400}${seguro}`;
 }
 
 const borrarCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
-module.exports = {passwordCorrecta, sesionValida, crearCookie, borrarCookie};
+module.exports = {leerSesion, crearCookie, borrarCookie};

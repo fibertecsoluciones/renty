@@ -93,6 +93,7 @@ function onFormInput(e) {
   syncForm(id === 'fRd');
 }
 function setCant(item, cant, rewrite) {
+  item = Number(item);
   const l = draft.lineas.find(x => x.item === item);
   if (l) l.cant = cant; else if (cant > 0) draft.lineas.push({item, cant, precio: Store.item(item).precio});
   draft.lineas = draft.lineas.filter(x => x.cant > 0);
@@ -148,21 +149,20 @@ function irPaso(n) {
   for (let k = 1; k < n; k++) if (erroresPaso(k).length) { draft._step = k; formPedido(); return; }
   draft._step = n; formPedido();
 }
-function guardarPedido() {
+async function guardarPedido() {
   readForm();
   for (let k = 1; k <= 3; k++) if (erroresPaso(k).length) { draft._step = k; formPedido(); return; }
-  const p = draft, nuevo = !p.id || p._conv;
-  if (p._conv) { Store.data.seq++; p.folio = 'F-' + String(Store.data.seq).padStart(4, '0'); p.estado = 'Apartado'; p.pagos = []; }
-  delete p._conv;
-  if (nuevo) {
-    if (!p.id) p.id = uid();
-    if (p._ant > 0) p.pagos.push({m: p._ant, f: today(), n: 'Anticipo'});
-    p.hist = (p.hist || []).concat({e: 'Apartado', f: today()});
+  const p = draft, nuevo = !p.id || p._conv, btn = $('#fSave'), txt = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const r = p._conv ? await Store.convertir(p) : !p.id ? await Store.crearPedido(p) : await Store.actualizarPedido(p);
+    draft = null;
+    verPedido(r.id);
+    if (nuevo) exito(`¡Listo! Pedido ${r.folio} apartado`, `El mobiliario quedó reservado para el ${fmtDL(r.ent.d)}. Mándale a ${r.cliente.nombre.split(' ')[0]} su resumen para que tenga todo por escrito.`, r);
+    else toast('Cambios guardados');
+  } catch (e) {
+    btn.disabled = false; btn.textContent = txt;
+    if (e.detalle?.faltan) { try { await Store.load(); syncForm(true); } catch (x) {} }
+    $('#fErr').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`;
   }
-  delete p._ant; delete p._step;
-  Store.savePedido(p);
-  draft = null;
-  verPedido(p.id);
-  if (nuevo) exito(`¡Listo! Pedido ${p.folio} apartado`, `El mobiliario quedó reservado para el ${fmtDL(p.ent.d)}. Mándale a ${p.cliente.nombre.split(' ')[0]} su resumen para que tenga todo por escrito.`, p);
-  else toast('Cambios guardados');
 }

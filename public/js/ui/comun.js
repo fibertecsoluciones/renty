@@ -8,6 +8,7 @@ let calMes = today().slice(0, 7);
 let calSel = today();
 let filtro = 'Pendientes';
 let busca = '';
+let sheetDe = null; // id del pedido abierto en la hoja de detalle
 let cargaDia = today();
 let cargaModo = 'sube';
 let cargaOpen = false;
@@ -27,6 +28,7 @@ function cambiar(id, fn, msg) {
 }
 
 function openSheet(title, body, foot) {
+  sheetDe = null;
   $('#sheetBox').innerHTML = `<div class="hd"><button class="icon-btn" data-act="cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><h3>${title}</h3></div><div class="bd">${body}</div>${foot ? `<div class="ft">${foot}</div>` : ''}`;
   $('#sheet').classList.add('open');
   $('#sheetBox').scrollTop = 0;

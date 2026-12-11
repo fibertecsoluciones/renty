@@ -61,6 +61,7 @@ function verPedido(id) {
     ${p.hist.map(h => `<div class="row" style="margin-bottom:6px"><span class="dot" style="background:${COLOR[h.e]}"></span><span>${esc(h.e)}</span><span class="sub">${fmtD(h.f)}</span></div>`).join('')}
     </div></details>
 `);
+  sheetDe = p.id;
 }
 function verCotizacion(p) {
   const t = totales(p);
@@ -73,6 +74,7 @@ function verCotizacion(p) {
     <table>${p.lineas.map(l => `<tr><td>${l.cant}</td><td>${esc(Store.item(l.item)?.nombre || l.item)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}<tr><td></td><td>Flete</td><td class="n">${money(p.flete)}</td></tr></table>
     <button class="btn bad full" style="margin-top:18px" data-act="borrar-cot" data-id="${p.id}">Borrar cotización</button>
     <p class="demo">Si no hay número, WhatsApp te deja elegir el contacto.</p>`);
+  sheetDe = p.id;
 }
 function verDanos(id) {
   const p = Store.pedido(id), prev = id => (p.cargos || []).find(c => c.item === id)?.cant || 0;
