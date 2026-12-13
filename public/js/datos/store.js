@@ -21,10 +21,11 @@ const cuerpoPedido = p => ({
   tipo: p.estado === 'Cotización' ? 'cotizacion' : 'pedido',
   cliente: p.cliente, evento: p.evento, ent: p.ent, rec: p.rec,
   lineas: p.lineas.map(l => ({item: Number(l.item), cant: l.cant, precio: l.precio})),
+  paquetes: (p.paquetes || []).map(x => ({paquete: Number(x.paquete), cant: x.cant, precio: x.precio, opcion: x.opcion || ''})),
   flete: p.flete, notas: p.notas, anticipo: p._ant || 0
 });
 const nucleo = p => JSON.stringify([p.cliente.nombre, p.cliente.tel, p.cliente.dir, p.cliente.ref, p.evento, p.ent, p.rec, Number(p.flete), p.notas,
-  p.lineas.map(l => [Number(l.item), l.cant, Number(l.precio)])]);
+  p.lineas.map(l => [Number(l.item), l.cant, Number(l.precio)]), (p.paquetes || []).map(x => [Number(x.paquete), x.cant, Number(x.precio), x.opcion || ''])]);
 const danosDe = p => JSON.stringify((p.cargos || []).map(c => [Number(c.item), c.cant]).sort());
 const claveCarga = c => `${c.fecha}|${c.modo}|${c.articulo}`;
 
@@ -38,8 +39,8 @@ const Store = {
   data: null, demo: false, pend: 0, copia: new Map(), cola: new Map(),
 
   async load() {
-    const [negocio, items, pedidos, carga] = await Promise.all([api('GET', '/negocio'), api('GET', '/articulos'), api('GET', '/pedidos'), api('GET', '/carga')]);
-    this.data = {negocio, items, pedidos, carga: Object.fromEntries(carga.map(c => [claveCarga(c), 1]))};
+    const [negocio, items, paquetes, pedidos, carga] = await Promise.all([api('GET', '/negocio'), api('GET', '/articulos'), api('GET', '/paquetes'), api('GET', '/pedidos'), api('GET', '/carga')]);
+    this.data = {negocio, items, paquetes, pedidos, carga: Object.fromEntries(carga.map(c => [claveCarga(c), 1]))};
     this.copia = new Map(pedidos.map(p => [String(p.id), JSON.stringify(p)]));
   },
   async refrescar() {
@@ -54,6 +55,8 @@ const Store = {
   get negocio() { return this.data.negocio; },
   get items() { return this.data.items; },
   get pedidos() { return this.data.pedidos; },
+  get paquetes() { return this.data.paquetes; },
+  paquete(id) { return this.data.paquetes.find(x => String(x.id) === String(id)); },
   item(id) { return this.data.items.find(i => String(i.id) === String(id)); },
   pedido(id) { return this.data.pedidos.find(p => String(p.id) === String(id)); },
 
@@ -104,12 +107,26 @@ const Store = {
   /* Catálogo */
   saveItem(it) {
     return this.trabajo(async () => {
-      const cuerpo = {nombre: it.nombre, cat: it.cat, stock: it.stock, precio: it.precio, repo: it.repo};
+      const cuerpo = {nombre: it.nombre, cat: it.cat, modelo: it.modelo, color: it.color, stock: it.stock, precio: it.precio, repo: it.repo};
       const r = it.id ? await api('PUT', `/articulos/${it.id}`, cuerpo) : await api('POST', '/articulos', cuerpo);
       const i = this.data.items.findIndex(x => String(x.id) === String(r.id));
       if (i >= 0) this.data.items[i] = r; else this.data.items.push(r);
       return r;
     });
+  },
+
+  /* Paquetes y servicios */
+  savePaquete(pq) {
+    return this.trabajo(async () => {
+      const cuerpo = {nombre: pq.nombre, cat: pq.cat, unidad: pq.unidad, precio: pq.precio, desc: pq.desc, opciones: pq.opciones, piezas: pq.piezas};
+      const r = pq.id ? await api('PUT', `/paquetes/${pq.id}`, cuerpo) : await api('POST', '/paquetes', cuerpo);
+      const i = this.data.paquetes.findIndex(x => String(x.id) === String(r.id));
+      if (i >= 0) this.data.paquetes[i] = r; else this.data.paquetes.push(r);
+      return r;
+    });
+  },
+  borrarPaquete(id) {
+    return this.trabajo(async () => { await api('DELETE', `/paquetes/${id}`); this.data.paquetes = this.data.paquetes.filter(x => String(x.id) !== String(id)); });
   },
 
   /* Negocio */

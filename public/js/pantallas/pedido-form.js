@@ -6,12 +6,13 @@ const EVENTOS = ['Cumpleaños', 'XV años', 'Boda', 'Bautizo', 'Primera comunió
 const sabado = () => { const d = parseD(today()); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return ymd(d); };
 function nuevoPedido(dia) {
   const d = dia && dia >= today() ? dia : today();
-  draft = {id: '', folio: '', evento: '', cliente: {nombre: '', tel: '', dir: '', ref: ''}, ent: {d, h: '10:00'}, rec: {d: addDays(d, 1), h: '12:00'}, lineas: [], flete: 150, pagos: [], estado: 'Apartado', notas: '', hist: [], _ant: 0, _step: 1};
+  draft = {id: '', folio: '', evento: '', cliente: {nombre: '', tel: '', dir: '', ref: ''}, ent: {d, h: '10:00'}, rec: {d: addDays(d, 1), h: '12:00'}, lineas: [], paquetes: [], flete: 150, pagos: [], estado: 'Apartado', notas: '', hist: [], _ant: 0, _step: 1, _draft: true, _tab: 'paq'};
   formPedido();
 }
 function editarPedido(id) {
   draft = JSON.parse(JSON.stringify(Store.pedido(id)));
-  draft._step = 1;
+  draft._step = 1; draft._draft = true; draft.paquetes = draft.paquetes || [];
+  draft._tab = draft.paquetes.length || !draft.lineas.length ? 'paq' : 'lin';
   formPedido();
 }
 const diasRenta = p => Math.max(1, Math.round((parseD(p.rec.d) - parseD(p.ent.d)) / 864e5));
@@ -41,7 +42,9 @@ function formPedido() {
         <div class="g2"><div><label for="fEh">Hora de entrega</label><input id="fEh" type="time" value="${p.ent.h}"></div><div><label for="fRh">Hora de recolección</label><input id="fRh" type="time" value="${p.rec.h}"></div></div>
         <label for="fRd">Fecha de recolección</label><input id="fRd" type="date" value="${p.rec.d}"></details>
       <h2>¿Qué va a rentar?</h2>
-      <div id="fLin"></div>`;
+      <div class="seg" role="tablist">${[['paq', 'Paquetes y servicios'], ['lin', 'Piezas sueltas']].map(([k, l]) => `<button role="tab" class="${(p._tab || 'paq') === k ? 'on' : ''}" data-act="f-tab" data-t="${k}">${l}</button>`).join('')}</div>
+      <div id="fPaq" ${(p._tab || 'paq') === 'paq' ? '' : 'hidden'}></div>
+      <div id="fLin" ${(p._tab || 'paq') === 'lin' ? '' : 'hidden'}></div>`;
   } else if (p._step === 2) {
     const prev = clientesPrevios();
     b.innerHTML = `
@@ -57,7 +60,7 @@ function formPedido() {
     b.innerHTML = `
       <div class="panel">
         <b>${esc(p.cliente.nombre)}</b> · ${esc(p.evento || 'Evento')}<div class="sub">Entrega ${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)}</div>
-        <table style="margin-top:8px">${p.lineas.map(l => `<tr><td>${l.cant}</td><td>${esc(Store.item(l.item)?.nombre)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}</table>
+        <table style="margin-top:8px">${renglones(p).map(l => `<tr><td>${l.cant}</td><td>${esc(l.nombre)}${unidadTxt(l.cant, l.unidad) ? `<div class="sub">${money(l.precio)} por ${esc(l.unidad)}</div>` : ''}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}</table>
       </div>
       <label for="fFl">Flete / envío</label><input id="fFl" type="number" inputmode="decimal" min="0" value="${p.flete}">
       ${nuevo ? `<label>¿Cuánto deja de anticipo?</label>
@@ -87,6 +90,7 @@ function readForm() {
 function onFormInput(e) {
   const id = e.target.id;
   if (!draft || !document.getElementById('wBody')) return;
+  if (id && id.startsWith('pq-')) { setPaq(id.slice(3), Math.max(0, parseInt(e.target.value, 10) || 0), false); return; }
   if (id && id.startsWith('q-')) { setCant(id.slice(2), Math.max(0, parseInt(e.target.value, 10) || 0), false); return; }
   if (id === 'fEd') { const dias = diasRenta(draft); readForm(); draft.rec.d = addDays(draft.ent.d, dias); formPedido(); return; }
   readForm();
@@ -100,12 +104,37 @@ function setCant(item, cant, rewrite) {
   if (rewrite) { const el = document.getElementById('q-' + item); if (el) el.value = cant; }
   syncForm(false);
 }
+function setPaq(id, cant, rewrite) {
+  id = Number(id);
+  const pq = Store.paquete(id), x = draft.paquetes.find(y => y.paquete === id);
+  if (x) x.cant = cant;
+  else if (cant > 0) draft.paquetes.push({paquete: id, cant, precio: pq.precio, opcion: pq.opciones[0] || '', nombre: pq.nombre, unidad: pq.unidad});
+  draft.paquetes = draft.paquetes.filter(y => y.cant > 0);
+  if (rewrite) { const el = document.getElementById('pq-' + id); if (el) el.value = cant; }
+  syncForm(false);
+}
+function setOpcion(id, op) {
+  const x = draft.paquetes.find(y => y.paquete === Number(id));
+  if (x) x.opcion = op;
+  syncForm(false);
+}
+// Cuántos paquetes alcanzan con lo libre en esas fechas (descontando lo demás del pedido)
+function alcanza(pq, lib, usadas) {
+  if (!pq.piezas.length) return Infinity;
+  const propio = (draft.paquetes.find(y => y.paquete === pq.id) || {}).cant || 0;
+  let n = Infinity;
+  for (const c of pq.piezas) {
+    const ocupado = (usadas[c.item] || 0) - Math.ceil(propio * c.cant - 1e-9);
+    n = Math.min(n, Math.floor((Math.max(0, lib[c.item]) - ocupado) / c.cant + 1e-9));
+  }
+  return Math.max(0, n);
+}
 function erroresPaso(n) {
   const p = draft, e = [];
   if (n === 1) {
     const lib = libresRango(p.ent.d, p.rec.d, p.id);
-    for (const l of p.lineas) { const L = Math.max(0, lib[l.item]); if (l.cant > L) e.push(`${Store.item(l.item).nombre}: solo hay ${L} libres`); }
-    if (!p.lineas.length) e.push('Agrega al menos un artículo');
+    for (const l of expandir(p)) { const L = Math.max(0, lib[l.item]); if (l.cant > L) e.push(`${Store.item(l.item)?.nombre}: se necesitan ${l.cant} y solo hay ${L} libres`); }
+    if (!p.lineas.length && !p.paquetes.length) e.push('Agrega al menos un paquete o artículo');
     if (p.rec.d < p.ent.d) e.push('La recolección no puede ser antes de la entrega');
   }
   if (n === 2) {
@@ -120,22 +149,38 @@ function syncForm(rebuild) {
   const cant = id => (p.lineas.find(l => l.item === id) || {}).cant || 0;
   if (p._step === 1) {
     const lib = libresRango(p.ent.d, p.rec.d, p.id);
+    const usadas = Object.fromEntries(expandir(p).map(l => [l.item, l.cant]));
+    if (rebuild && $('#fPaq')) {
+      const cats = [...new Set(Store.paquetes.map(x => x.cat))];
+      $('#fPaq').innerHTML = cats.map(c => `<h3 class="cath">${esc(c)}</h3>` + Store.paquetes.filter(x => x.cat === c).map(pq => `<div class="line pq" id="pl-${pq.id}"><div style="min-width:0"><div class="nm">${esc(pq.nombre)}</div>
+        <div class="sub" style="font-size:13px">${esc(pq.desc || '')}</div><div class="av" id="pa-${pq.id}"></div><div class="chips wrap" id="po-${pq.id}"></div></div>
+        <div class="row" style="gap:6px;flex-wrap:nowrap;align-self:flex-start">${pq.unidad === 'persona' ? `<button class="chip" data-act="pmas10" data-i="${pq.id}" aria-label="Diez más">+10</button>` : ''}
+        <div class="step"><button data-act="pmenos" data-i="${pq.id}" aria-label="Menos">−</button><input id="pq-${pq.id}" type="number" inputmode="numeric" min="0" value="${(p.paquetes.find(y => y.paquete === pq.id) || {}).cant || 0}" aria-label="Cantidad de ${esc(pq.nombre)}"><button data-act="pmas" data-i="${pq.id}" aria-label="Más">+</button></div></div></div>`).join('')).join('')
+        || '<p class="sub">Aún no tienes paquetes. Créalos en Catálogo.</p>';
+    }
+    for (const pq of Store.paquetes) {
+      const x = p.paquetes.find(y => y.paquete === pq.id), c = x ? x.cant : 0, n = alcanza(pq, lib, usadas), over = c > n;
+      const av = document.getElementById('pa-' + pq.id), ln = document.getElementById('pl-' + pq.id), op = document.getElementById('po-' + pq.id);
+      if (av) { av.textContent = `${money(pq.precio)} por ${pq.unidad} · ` + (n === Infinity ? 'Servicio, sin límite de inventario' : over ? `Solo alcanza para ${n}` : `Alcanza para ${n}`); av.className = 'av' + (over || n === 0 ? ' bad' : ''); }
+      if (ln) { ln.classList.toggle('err', over); ln.classList.toggle('has', c > 0 && !over); }
+      if (op) op.innerHTML = c > 0 && pq.opciones.length ? pq.opciones.map(o => `<button class="chip ${x.opcion === o ? 'on' : ''}" data-act="f-op" data-p="${pq.id}" data-o="${esc(o)}">${esc(o)}</button>`).join('') : '';
+    }
     if (rebuild && $('#fLin')) {
-      $('#fLin').innerHTML = Store.items.map(it => `<div class="line" id="ln-${esc(it.id)}"><div><div class="nm">${esc(it.nombre)}</div><div class="av" id="av-${esc(it.id)}"></div></div>
+      $('#fLin').innerHTML = Store.items.map(it => `<div class="line" id="ln-${esc(it.id)}"><div><div class="nm">${esc(it.nombre)}</div>${it.modelo || it.color ? `<div class="sub" style="font-size:13px">${esc([it.modelo, it.color].filter(Boolean).join(' · '))}</div>` : ''}<div class="av" id="av-${esc(it.id)}"></div></div>
         <div class="row" style="gap:6px;flex-wrap:nowrap">${it.stock >= 50 ? `<button class="chip" data-act="mas10" data-i="${esc(it.id)}" aria-label="Diez más">+10</button>` : ''}
         <div class="step"><button data-act="menos" data-i="${esc(it.id)}" aria-label="Menos">−</button><input id="q-${esc(it.id)}" type="number" inputmode="numeric" min="0" value="${cant(it.id)}" aria-label="Cantidad de ${esc(it.nombre)}"><button data-act="mas" data-i="${esc(it.id)}" aria-label="Más">+</button></div></div></div>`).join('');
     }
     for (const it of Store.items) {
-      const c = cant(it.id), L = Math.max(0, lib[it.id]), over = c > L;
+      const c = cant(it.id), L = Math.max(0, lib[it.id]), enPaq = (usadas[it.id] || 0) - c, over = c + enPaq > L;
       const av = document.getElementById('av-' + it.id), ln = document.getElementById('ln-' + it.id);
-      if (av) { av.textContent = over ? `Solo hay ${L} libres` : `${L} libres · ${money(it.precio)} c/u`; av.className = 'av' + (over || L === 0 ? ' bad' : ''); }
+      if (av) { av.textContent = (over ? `Solo hay ${L} libres` : `${L} libres · ${money(it.precio)} c/u`) + (enPaq > 0 ? ` · ${enPaq} van en paquetes` : ''); av.className = 'av' + (over || L === 0 ? ' bad' : ''); }
       if (ln) { ln.classList.toggle('err', over); ln.classList.toggle('has', c > 0 && !over); }
     }
   }
   const t = totales({...p, pagos: p.id && !p._conv ? p.pagos : [{m: p._ant || 0}]});
-  if ($('#fCot')) $('#fCot').disabled = !p.lineas.length;
+  if ($('#fCot')) $('#fCot').disabled = !p.lineas.length && !p.paquetes.length;
   $('#fTotal').textContent = money(t.total);
-  if ($('#fTot')) $('#fTot').innerHTML = `<div><span>Mobiliario</span><span>${money(t.sub)}</span></div><div><span>Flete</span><span>${money(p.flete)}</span></div>
+  if ($('#fTot')) $('#fTot').innerHTML = `<div><span>Paquetes y mobiliario</span><span>${money(t.sub)}</span></div><div><span>Flete</span><span>${money(p.flete)}</span></div>
     <div class="big"><span>Total</span><span>${money(t.total)}</span></div>
     <div><span>${p.id ? 'Pagado' : 'Anticipo'}</span><span>${money(t.pagado)}</span></div>
     <div class="big"><span>Saldo pendiente</span><span class="saldo">${money(Math.max(0, t.total - t.pagado))}</span></div>`;

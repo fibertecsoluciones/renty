@@ -14,7 +14,7 @@ function notaHtml(p) {
     <div><b>Cliente:</b> ${esc(p.cliente.nombre)} · Tel. ${esc(p.cliente.tel)}<br><b>Evento:</b> ${esc(p.evento)} · ${esc(p.cliente.dir)}${p.cliente.ref ? ' (' + esc(p.cliente.ref) + ')' : ''}<br>
     <b>Entrega:</b> ${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)} · <b>Recolección:</b> ${fmtDL(p.rec.d)}, ${fmtH(p.rec.h)}</div>
     <table style="margin-top:8px"><tr><th>Cant.</th><th>Artículo</th><th class="n">P. unit.</th><th class="n">Importe</th></tr>
-    ${p.lineas.map(l => `<tr><td>${l.cant}</td><td>${esc(Store.item(l.item)?.nombre || l.item)}</td><td class="n">${money(l.precio)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}
+    ${renglones(p).map(l => `<tr><td>${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}</td><td class="n">${money(l.precio)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}
     <tr><td></td><td>Flete</td><td></td><td class="n">${money(p.flete)}</td></tr>${(p.cargos || []).map(c => `<tr><td>${c.cant}</td><td>Daño o faltante: ${esc(c.n)}</td><td class="n">${money(c.monto / c.cant)}</td><td class="n">${money(c.monto)}</td></tr>`).join('')}</table>
     <div style="text-align:right;margin-top:6px">Total <b>${money(t.total)}</b> · Pagado ${money(t.pagado)} · <b>Saldo ${money(t.saldo)}</b></div>
     <div style="margin-top:8px"><b>Cláusulas</b><ol>${n.clausulas.split('\n').filter(Boolean).map(c => `<li>${esc(c)}</li>`).join('')}</ol></div>
@@ -57,7 +57,7 @@ async function pdfPedido(id) {
   doc.setFillColor(...teal); doc.rect(M, y - 5, W - 2 * M, 7.5, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold');
   doc.text('Cant.', M + 2, y); doc.text('Artículo', M + 20, y); doc.text('P. unitario', W - M - 38, y, {align: 'right'}); doc.text('Importe', W - M - 2, y, {align: 'right'});
   doc.setTextColor(20, 20, 20); doc.setFont('helvetica', 'normal'); y += 8;
-  const rows = p.lineas.map(l => [String(l.cant), Store.item(l.item)?.nombre || l.item, money(l.precio), money(l.cant * l.precio)]).concat([['', 'Flete / envío', '', money(p.flete)]], (p.cargos || []).map(c => [String(c.cant), 'Daño o faltante: ' + c.n, money(c.monto / c.cant), money(c.monto)]));
+  const rows = renglones(p).map(l => [String(l.cant), l.nombre + (l.unidad === 'pieza' ? '' : ` (por ${l.unidad})`), money(l.precio), money(l.cant * l.precio)]).concat([['', 'Flete / envío', '', money(p.flete)]], (p.cargos || []).map(c => [String(c.cant), 'Daño o faltante: ' + c.n, money(c.monto / c.cant), money(c.monto)]));
   doc.setDrawColor(220, 220, 220); doc.setLineWidth(0.2);
   rows.forEach(r => { doc.text(r[0], M + 2, y); doc.text(r[1], M + 20, y); doc.text(r[2], W - M - 38, y, {align: 'right'}); doc.text(r[3], W - M - 2, y, {align: 'right'}); doc.line(M, y + 2.5, W - M, y + 2.5); y += 7; });
   y += 2;

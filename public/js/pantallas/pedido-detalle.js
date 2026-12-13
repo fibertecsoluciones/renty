@@ -4,11 +4,11 @@
 function waLink(p) {
   const n = Store.negocio, t = totales(p);
   if (p.estado === 'Cotización') {
-    const lc = p.lineas.map(l => `• ${l.cant} ${Store.item(l.item)?.nombre || l.item} – ${money(l.cant * l.precio)}`).join('\n');
+    const lc = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}`).join('\n');
     const mc = `*${n.nombre}*\n${p.cliente.nombre ? 'Hola ' + p.cliente.nombre + ', t' : 'T'}e comparto la cotización para el ${fmtDL(p.ent.d)}:\n\n${lc}\nFlete: ${money(p.flete)}\n\n*Total: ${money(t.total)}*\n\nPara apartar se deja el 50% de anticipo. Precios válidos por 7 días, sujetos a disponibilidad.`;
     return p.cliente.tel.length >= 10 ? `https://wa.me/52${p.cliente.tel}?text=${encodeURIComponent(mc)}` : `https://wa.me/?text=${encodeURIComponent(mc)}`;
   }
-  const lin = p.lineas.map(l => `• ${l.cant} ${Store.item(l.item)?.nombre || l.item} – ${money(l.cant * l.precio)}`).join('\n');
+  const lin = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}`).join('\n');
   const msg = `*${n.nombre}*\nHola ${p.cliente.nombre}, te compartimos el resumen de tu pedido *${p.folio}* (${p.evento || 'evento'}):\n\n` +
     `*Entrega:* ${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)}\n*Recolección:* ${fmtDL(p.rec.d)}, ${fmtH(p.rec.h)}\n*Dirección:* ${p.cliente.dir}${p.cliente.ref ? ' (' + p.cliente.ref + ')' : ''}\n\n` +
     `${lin}\nFlete: ${money(p.flete)}${t.cargos ? '\nDaños y faltantes: ' + money(t.cargos) : ''}\n\n*Total:* ${money(t.total)}\n*Pagado:* ${money(t.pagado)}\n*Saldo pendiente:* ${money(t.saldo)}\n\nEstado: ${p.estado}. ¡Gracias por tu preferencia!`;
@@ -49,7 +49,8 @@ function verPedido(id) {
     ${t.saldo > 0 && p.estado !== 'Cancelado' ? `<button class="btn ghost full" style="margin-top:10px" data-act="abono" data-id="${p.id}">Registrar un abono</button>` : ''}
     ${['Entregado', 'Recolectado'].includes(p.estado) || (p.cargos || []).length ? `<button class="btn bad full" style="margin-top:8px" data-act="danos" data-id="${p.id}">${(p.cargos || []).length ? `Daños y faltantes: ${p.cargos.map(c => c.cant + ' ' + esc(c.n.split(' ')[0].toLowerCase())).join(', ')}` : '¿Algo regresó roto o faltó?'}</button>` : ''}
     <h2>Lo que se rentó</h2>
-    <table>${p.lineas.map(l => `<tr><td style="font-weight:700;width:3em">${l.cant}</td><td>${esc(Store.item(l.item)?.nombre || l.item)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}</table>
+    <table>${renglones(p).map(l => `<tr><td style="font-weight:700;width:5.5em">${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}</table>
+    ${(p.paquetes || []).some(x => Store.paquete(x.paquete)?.piezas.length) ? `<details class="fold" style="margin-top:12px"><summary><span><b>Piezas que se apartan</b><small>Lo que sale de bodega para este pedido</small></span></summary><div style="padding:4px 14px 12px">${piezasDe(p).map(r => `<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(Store.item(r.item)?.nombre || 'Artículo')}</span><b>${r.cant}</b></div>`).join('')}</div></details>` : ''}
     <details class="fold" style="margin-top:22px"><summary><span><b>Más opciones</b><small>Editar, corregir estado, pagos e historial</small></span></summary>
     <div style="padding:6px 2px">
     <div class="acts" style="margin-top:0">
@@ -71,7 +72,7 @@ function verCotizacion(p) {
     <button class="btn full" style="background:var(--brand);color:#fff;min-height:54px;font-size:17px;margin-top:12px" data-act="convertir" data-id="${p.id}">El cliente aceptó: convertir en pedido</button>
     <a class="btn wa full" style="margin-top:8px" href="${esc(waLink(p))}" target="_blank" rel="noopener">${WA_ICON}Mandar cotización por WhatsApp</a>
     <h2>Qué incluye</h2>
-    <table>${p.lineas.map(l => `<tr><td>${l.cant}</td><td>${esc(Store.item(l.item)?.nombre || l.item)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}<tr><td></td><td>Flete</td><td class="n">${money(p.flete)}</td></tr></table>
+    <table>${renglones(p).map(l => `<tr><td>${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}<tr><td></td><td>Flete</td><td class="n">${money(p.flete)}</td></tr></table>
     <button class="btn bad full" style="margin-top:18px" data-act="borrar-cot" data-id="${p.id}">Borrar cotización</button>
     <p class="demo">Si no hay número, WhatsApp te deja elegir el contacto.</p>`);
   sheetDe = p.id;
@@ -80,7 +81,7 @@ function verDanos(id) {
   const p = Store.pedido(id), prev = id => (p.cargos || []).find(c => c.item === id)?.cant || 0;
   openSheet('Daños o faltantes', `
     <p class="sub" style="margin-top:0">Marca las piezas que regresaron dañadas o no regresaron. Se cobran a precio de reposición y se suman solas al saldo de ${esc(p.cliente.nombre)}.</p>
-    <div id="dBody">${p.lineas.map(l => { const it = Store.item(l.item) || {}; const repo = it.repo || l.precio * 10; return `<div class="line"><div><div class="nm">${esc(it.nombre)}</div><div class="av">De ${l.cant} rentadas · ${money(repo)} c/u</div></div>
+    <div id="dBody">${piezasDe(p).map(l => { const it = Store.item(l.item) || {}; const repo = it.repo || (it.precio || 0) * 10; return `<div class="line"><div><div class="nm">${esc(it.nombre)}</div><div class="av">De ${l.cant} rentadas · ${money(repo)} c/u</div></div>
       <div class="step"><button data-act="d-menos" data-i="${esc(l.item)}" aria-label="Menos">−</button><input id="d-${esc(l.item)}" data-max="${l.cant}" data-repo="${repo}" type="number" inputmode="numeric" min="0" value="${prev(l.item)}" aria-label="Dañadas o faltantes de ${esc(it.nombre)}"><button data-act="d-mas" data-i="${esc(l.item)}" aria-label="Más">+</button></div></div>`; }).join('')}</div>`,
     `<div class="row" style="flex-wrap:nowrap"><div style="flex:1"><div class="sub" style="font-size:13px">Se agrega al saldo</div><div id="dTot" style="font-size:22px;font-weight:700;color:var(--bad)"></div></div><button class="btn acc" data-act="danos-guardar" data-id="${p.id}" style="min-width:150px">Guardar</button></div>`);
   sumDanos();

@@ -98,3 +98,8 @@ details.fold>.panel,details.fold>div{margin:0 8px 8px}
 .login{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;place-items:center;padding:24px}.login.open{display:grid}
 .lg-box{width:min(100%,360px);display:grid}.lg-box .rhero{margin-bottom:24px}.lg-err{color:var(--bad);min-height:1.4em;margin:8px 0}
 @media(prefers-reduced-motion:no-preference){.sheet .box{animation:up .22s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
+/* Paquetes */
+[hidden]{display:none!important}
+.cath{font-size:14px;color:var(--mut);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.line.pq .chips{margin-top:6px;gap:6px}.line.pq .chip{min-height:34px;font-size:13px;padding:4px 12px}
+.pz{display:grid;grid-template-columns:1fr 96px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.pz input{min-height:40px}

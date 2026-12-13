@@ -4,7 +4,7 @@
 function cargaLista(dia, modo) {
   const P = Store.pedidos.filter(p => vivo(p) && (modo === 'sube' ? p.ent.d === dia : p.rec.d === dia && p.estado !== 'Apartado'));
   const m = new Map();
-  for (const p of P) for (const l of p.lineas) {
+  for (const p of P) for (const l of piezasDe(p)) {
     const r = m.get(l.item) || {cant: 0, de: []};
     r.cant += l.cant; r.de.push(`${p.cliente.nombre.split(' ')[0]} ${l.cant}`); m.set(l.item, r);
   }

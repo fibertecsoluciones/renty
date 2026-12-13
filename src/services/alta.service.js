@@ -4,6 +4,7 @@ const {transaccion} = require('../config/database');
 const Negocio = require('../models/negocio.model');
 const Usuario = require('../models/usuario.model');
 const Articulo = require('../models/articulo.model');
+const Paquete = require('../models/paquete.model');
 const Demo = require('./demo.service');
 const {HttpError} = require('../utils/errores');
 
@@ -15,7 +16,7 @@ async function crearNegocio({nombre, usuario, password, conEjemplos = false}) {
     const n = await Negocio.crear(db, {nombre});
     const u = await Usuario.crear(db, {negocioId: n.id, usuario, password, rol: 'dueno'});
     if (conEjemplos) await Demo.cargarEjemplos(db, n.id);
-    else await Articulo.crearCatalogoBase(db, n.id);
+    else await Paquete.crearBase(db, n.id, await Articulo.crearCatalogoBase(db, n.id));
     return {negocio: n, usuario: u};
   });
 }

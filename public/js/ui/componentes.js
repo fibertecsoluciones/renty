@@ -13,7 +13,7 @@ function cardPedido(p, ctx) {
   const t = totales(p), na = nextAction(p);
   const rec = ctx === 'rec' || (ctx === 'auto' && p.estado === 'Entregado');
   const when = p.estado === 'Cotización' ? `Cotización para el ${fmtD(p.ent.d)} · ${money(t.total)}` : p.estado === 'Recolectado' ? `Ya se recogió, falta cobrar` : p.estado === 'Liquidado' ? `Evento del ${fmtD(p.ent.d)}` : rec ? `Recoger ${rel(p.rec.d)}, ${fmtH(p.rec.h)}` : `Entregar ${rel(p.ent.d)}, ${fmtH(p.ent.h)}`;
-  const piezas = p.lineas.map(l => `${l.cant} ${(Store.item(l.item)?.nombre || '').split(' ')[0].toLowerCase()}`).slice(0, 3).join(', ');
+  const piezas = renglones(p).map(r => `${r.cant} ${r.nombre.replace(/ \(.*\)$/, '').toLowerCase()}`).slice(0, 2).join(', ') + (renglones(p).length > 2 ? '…' : '');
   return `<div class="card" data-act="ver" data-id="${p.id}" role="button" tabindex="0">
     <div class="t"><b>${esc(p.cliente.nombre || 'Cotización sin nombre')}</b>${pill(p.estado)}</div>
     <div class="when">${when}</div>

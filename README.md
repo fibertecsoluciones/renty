@@ -2,7 +2,7 @@
 
 Sistema web para negocios que rentan mesas, sillas y mobiliario para eventos. Se usa desde el celular o la computadora.
 
-**Plan Base (incluido):** tablero del día, checklist de carga, pedidos con validación de stock por fecha, cotización rápida, cobros y estados (Apartado → Entregado → Recolectado → Liquidado), daños y faltantes, WhatsApp, catálogo e inventario, nota de remisión en PDF con logo y cláusulas, y versión para PC.
+**Plan Base (incluido):** tablero del día, checklist de carga, pedidos con validación de stock por fecha, paquetes y servicios (banquete, medio banquete, mesas forradas o sencillas, tablones, infantil, coffee break, meseros), inventario por tipo y color, cotización rápida, cobros y estados (Apartado → Entregado → Recolectado → Liquidado), daños y faltantes, WhatsApp, catálogo e inventario, nota de remisión en PDF con logo y cláusulas, y versión para PC.
 
 **Plan Pro (pendiente):** fletes y choferes, recordatorios automáticos, reportes y clientes morosos.
 
@@ -12,7 +12,8 @@ Sistema web para negocios que rentan mesas, sillas y mobiliario para eventos. Se
 renty/
 ├── server.js                         # Arranque: migraciones, primer negocio y Express
 ├── migrations/
-│   └── 001_inicial.sql               # Esquema de la base (se aplica solo al arrancar)
+│   ├── 001_inicial.sql               # Esquema de la base (se aplica solo al arrancar)
+│   └── 002_paquetes.sql              # Modelo/color, paquetes y servicios
 ├── scripts/
 │   └── crear-negocio.js              # Alta de un negocio nuevo con su usuario
 ├── src/
@@ -28,7 +29,7 @@ renty/
 │   │   ├── pedido.model.js           # Pedidos y cotizaciones con artículos, pagos, daños e historial
 │   │   └── carga.model.js
 │   ├── controllers/                  # Validan la petición y responden
-│   │   ├── auth, negocio, articulos, clientes, pedidos, disponibilidad, carga, demo
+│   │   ├── auth, negocio, articulos, paquetes, clientes, pedidos, disponibilidad, carga, demo
 │   ├── routes/                       # Una ruta por recurso, montadas en /api
 │   ├── middlewares/
 │   │   ├── auth.middleware.js        # Exige sesión y fija req.negocioId
@@ -61,9 +62,12 @@ Es multi-negocio: cada tabla de datos lleva `negocio_id`, directo o a través de
 | `negocios` | Nombre, contacto, logo, cláusulas, plan (base/pro) y contadores de folio |
 | `usuarios` | Usuario, contraseña (hash scrypt) y rol, ligado a un negocio |
 | `clientes` | Nombre, teléfono, dirección y referencia. Se reutiliza por teléfono |
-| `articulos` | Nombre, categoría, stock, precio y precio de reposición. Se da de baja sin borrar |
+| `articulos` | Nombre, categoría, modelo (Tiffany, Venecia…), color, stock, precio y precio de reposición. Se da de baja sin borrar |
 | `pedidos` | Pedidos y cotizaciones (`tipo`), folio, fechas y horas de entrega y recolección, estado, flete y notas |
-| `pedido_articulos` | Qué artículos y cuántos lleva cada pedido, con el precio de ese momento |
+| `pedido_articulos` | Piezas que aparta cada pedido: las sueltas con su precio y las de cada paquete (precio 0, ligadas a `paquete_linea_id`) |
+| `paquetes` | Paquetes y servicios: nombre, se cobra por (persona, mesa de 10, mesero…), precio, opciones (ej. Barbacoa / Spaghetti y salsa) |
+| `paquete_articulos` | Piezas por unidad de cada paquete (0.1 mesa por persona = 1 mesa cada 10). Un servicio no tiene piezas y no aparta inventario |
+| `pedido_paquetes` | Paquetes vendidos en cada pedido: cantidad, precio y opción elegida |
 | `pagos` | Anticipo, abonos y liquidación |
 | `danos` | Piezas dañadas o faltantes y su monto |
 | `pedido_historial` | Cada cambio de estado con su fecha |
@@ -87,9 +91,11 @@ Todo bajo `/api`. Salvo `salud`, `sesion` y `login`, todo requiere sesión.
 | GET · PUT | `/negocio` | Datos del negocio, logo y cláusulas |
 | GET · POST | `/articulos` | Catálogo |
 | PUT · DELETE | `/articulos/:id` | Editar o dar de baja |
+| GET · POST | `/paquetes` | Paquetes y servicios |
+| GET · PUT · DELETE | `/paquetes/:id` | Ver, editar o dar de baja |
 | GET | `/clientes?q=` | Buscar por nombre o teléfono |
 | GET | `/pedidos?desde=&hasta=&estado=&q=` | Pedidos y cotizaciones con todo su detalle |
-| POST | `/pedidos` | Crear (`tipo: "cotizacion"` para cotizar sin apartar). Valida stock |
+| POST | `/pedidos` | Crear con `lineas` (piezas sueltas) y `paquetes` (`{paquete, cant, precio, opcion}`); `tipo: "cotizacion"` para cotizar sin apartar. Valida stock pieza por pieza |
 | GET · PUT · DELETE | `/pedidos/:id` | Ver, editar (valida stock) o borrar (solo cotizaciones) |
 | POST | `/pedidos/:id/estado` | `{estado}`: Apartado, Entregado, Recolectado, Liquidado o Cancelado |
 | POST | `/pedidos/:id/convertir` | Cotización a pedido, con cliente y anticipo. Valida stock |
@@ -133,6 +139,8 @@ npm run crear-negocio -- "Rentas El Sol" elsol una-contraseña
 Al arrancar se crean las tablas y el primer negocio. Para dar de alta más negocios, corre `npm run crear-negocio` desde la terminal de Railway (`railway run npm run crear-negocio -- ...`).
 
 ## Siguientes pasos sugeridos
+
+- Banquete de varios tiempos (hoy es de un solo tiempo, con opción de platillo).
 
 - Pantalla para que el dueño invite empleados (la tabla de usuarios ya tiene rol).
 - Panel de administración de Renty para dar de alta negocios y cobrar planes.

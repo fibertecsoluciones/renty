@@ -1,19 +1,28 @@
 'use strict';
+// Inventario: cada artículo es un tipo de pieza con su modelo y color (control por unidad).
 const {query} = require('../config/database');
 
-const aJson = r => ({id: r.id, nombre: r.nombre, cat: r.categoria, stock: r.stock, precio: r.precio, repo: r.precio_reposicion});
+const aJson = r => ({id: r.id, nombre: r.nombre, cat: r.categoria, modelo: r.modelo, color: r.color, stock: r.stock, precio: r.precio, repo: r.precio_reposicion});
 
+// Catálogo base de un negocio nuevo: [código, nombre, categoría, modelo, color, stock, precio, reposición]
 const BASE = [
-  ['Silla plegable blanca', 'Sillas', 200, 15, 350],
-  ['Silla Tiffany chocolate', 'Sillas', 80, 45, 900],
-  ['Silla infantil', 'Sillas', 60, 10, 200],
-  ['Mesa redonda 10 personas', 'Mesas', 20, 120, 1800],
-  ['Tablón rectangular 2.40 m', 'Mesas', 25, 90, 1500],
-  ['Mesa infantil', 'Mesas', 10, 60, 700],
-  ['Mantel redondo blanco', 'Mantelería', 30, 50, 400],
-  ['Mantel rectangular blanco', 'Mantelería', 30, 45, 350],
-  ['Cubremantel de color', 'Mantelería', 40, 30, 200],
-  ['Lona 6 x 8 m', 'Lonas', 3, 1200, 6000]
+  ['sp', 'Silla plegable blanca', 'Sillas', 'Plegable', 'Blanco', 200, 15, 350],
+  ['sv', 'Silla Venecia blanca', 'Sillas', 'Venecia', 'Blanco', 100, 25, 600],
+  ['sc', 'Silla crossback madera', 'Sillas', 'Crossback', 'Madera natural', 60, 45, 1200],
+  ['st', 'Silla Tiffany chocolate', 'Sillas', 'Tiffany', 'Chocolate', 80, 45, 900],
+  ['sd', 'Silla Tiffany dorada', 'Sillas', 'Tiffany', 'Dorado', 40, 50, 950],
+  ['si', 'Silla infantil', 'Sillas', 'Infantil', 'Colores', 60, 10, 200],
+  ['mr', 'Mesa redonda 10 personas', 'Mesas', 'Redonda', '', 20, 120, 1800],
+  ['mt', 'Tablón rectangular 2.40 m', 'Mesas', 'Tablón', '', 25, 90, 1500],
+  ['mi', 'Mesa infantil', 'Mesas', 'Infantil', 'Colores', 10, 60, 700],
+  ['xr', 'Mantel redondo blanco', 'Mantelería', 'Redondo', 'Blanco', 30, 50, 400],
+  ['xl', 'Mantel largo redondo blanco', 'Mantelería', 'Redondo hasta el piso', 'Blanco', 20, 80, 600],
+  ['xt', 'Mantel rectangular blanco', 'Mantelería', 'Rectangular', 'Blanco', 30, 45, 350],
+  ['xc', 'Cubremantel de color', 'Mantelería', 'Cubremantel', 'Varios', 40, 30, 200],
+  ['fs', 'Funda para silla blanca', 'Mantelería', 'Funda', 'Blanco', 200, 12, 150],
+  ['lz', 'Juego de loza (plato, cubiertos y vaso)', 'Loza', 'Juego', 'Blanco', 300, 12, 120],
+  ['ln', 'Toldo 6 x 8 m', 'Toldos', '6 x 8 m', 'Blanco', 3, 1200, 6000],
+  ['nv', 'Nevera grande', 'Equipo', 'Grande', '', 6, 350, 2500]
 ];
 
 async function listar(negocioId) {
@@ -28,17 +37,17 @@ async function obtener(negocioId, id) {
 
 async function crear(db, negocioId, a) {
   const r = await db.query(
-    'insert into articulos (negocio_id, nombre, categoria, stock, precio, precio_reposicion) values ($1, $2, $3, $4, $5, $6) returning *',
-    [negocioId, a.nombre, a.cat || 'Otros', a.stock, a.precio, a.repo]
+    'insert into articulos (negocio_id, nombre, categoria, modelo, color, stock, precio, precio_reposicion) values ($1, $2, $3, $4, $5, $6, $7, $8) returning *',
+    [negocioId, a.nombre, a.cat || 'Otros', a.modelo || '', a.color || '', a.stock, a.precio, a.repo]
   );
   return aJson(r.rows[0]);
 }
 
 async function actualizar(negocioId, id, a) {
   const r = await query(
-    `update articulos set nombre = $3, categoria = $4, stock = $5, precio = $6, precio_reposicion = $7
+    `update articulos set nombre = $3, categoria = $4, modelo = $5, color = $6, stock = $7, precio = $8, precio_reposicion = $9
      where negocio_id = $1 and id = $2 and activo returning *`,
-    [negocioId, id, a.nombre, a.cat || 'Otros', a.stock, a.precio, a.repo]
+    [negocioId, id, a.nombre, a.cat || 'Otros', a.modelo || '', a.color || '', a.stock, a.precio, a.repo]
   );
   return r.rows[0] ? aJson(r.rows[0]) : null;
 }
@@ -49,9 +58,10 @@ async function desactivar(negocioId, id) {
   return r.rowCount > 0;
 }
 
+// Crea el catálogo base y devuelve {código: id}
 async function crearCatalogoBase(db, negocioId) {
   const ids = {};
-  for (const [nombre, cat, stock, precio, repo] of BASE) ids[nombre] = (await crear(db, negocioId, {nombre, cat, stock, precio, repo})).id;
+  for (const [cod, nombre, cat, modelo, color, stock, precio, repo] of BASE) ids[cod] = (await crear(db, negocioId, {nombre, cat, modelo, color, stock, precio, repo})).id;
   return ids;
 }
 

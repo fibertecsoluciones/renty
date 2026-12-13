@@ -23,25 +23,46 @@ function pedido(b, {cotizacion = false} = {}) {
   const rec = {d: b.rec?.d, h: b.rec?.h || '12:00'};
   if (!esFecha(ent.d) || !esFecha(rec.d) || !esHora(ent.h) || !esHora(rec.h)) throw new HttpError(400, 'Revisa las fechas y horas');
   if (rec.d < ent.d) throw new HttpError(400, 'La recolección no puede ser antes de la entrega');
-  if (!Array.isArray(b.lineas) || !b.lineas.length) throw new HttpError(400, 'Agrega al menos un artículo');
   const vistos = new Set();
-  const lineas = b.lineas.map(l => {
+  const lineas = (Array.isArray(b.lineas) ? b.lineas : []).map(l => {
     const item = entero(l.item), cant = entero(l.cant), precio = l.precio == null ? null : monto(l.precio);
     if (!(item > 0) || !(cant > 0) || Number.isNaN(precio)) throw new HttpError(400, 'Revisa las cantidades del mobiliario');
     if (vistos.has(item)) throw new HttpError(400, 'Un artículo viene repetido');
     vistos.add(item);
     return {item, cant, precio};
   });
+  const paquetes = (Array.isArray(b.paquetes) ? b.paquetes : []).map(x => {
+    const paquete = entero(x.paquete), cant = entero(x.cant), precio = x.precio == null ? null : monto(x.precio);
+    if (!(paquete > 0) || !(cant > 0) || Number.isNaN(precio)) throw new HttpError(400, 'Revisa las cantidades de los paquetes');
+    return {paquete, cant, precio, opcion: texto(x.opcion, 80)};
+  });
+  if (!lineas.length && !paquetes.length) throw new HttpError(400, 'Agrega al menos un paquete o artículo');
   const flete = monto(b.flete || 0), anticipo = monto(b.anticipo || 0);
   if (Number.isNaN(flete) || Number.isNaN(anticipo)) throw new HttpError(400, 'Revisa el flete y el anticipo');
-  return {tipo: cotizacion ? 'cotizacion' : 'pedido', cliente, evento: texto(b.evento, 80), ent, rec, lineas, flete, anticipo, notas: texto(b.notas, 500)};
+  return {tipo: cotizacion ? 'cotizacion' : 'pedido', cliente, evento: texto(b.evento, 80), ent, rec, lineas, paquetes, flete, anticipo, notas: texto(b.notas, 500)};
 }
 
 function articulo(b) {
-  const a = {nombre: texto(b?.nombre, 120), cat: texto(b?.cat, 60) || 'Otros', stock: entero(b?.stock), precio: monto(b?.precio), repo: monto(b?.repo || 0)};
+  const a = {nombre: texto(b?.nombre, 120), cat: texto(b?.cat, 60) || 'Otros', modelo: texto(b?.modelo, 60), color: texto(b?.color, 60),
+    stock: entero(b?.stock), precio: monto(b?.precio), repo: monto(b?.repo || 0)};
   if (!a.nombre) throw new HttpError(400, 'Escribe el nombre del artículo');
   if (!(a.stock >= 0) || Number.isNaN(a.precio) || Number.isNaN(a.repo)) throw new HttpError(400, 'Revisa el stock y los precios');
   return a;
+}
+
+function paquete(b) {
+  const p = {nombre: texto(b?.nombre, 120), cat: texto(b?.cat, 60) || 'Paquetes', unidad: texto(b?.unidad, 30) || 'paquete', precio: monto(b?.precio),
+    desc: texto(b?.desc, 500), opciones: (Array.isArray(b?.opciones) ? b.opciones : []).map(o => texto(o, 80)).filter(Boolean).slice(0, 20)};
+  if (!p.nombre) throw new HttpError(400, 'Escribe el nombre del paquete');
+  if (Number.isNaN(p.precio)) throw new HttpError(400, 'Revisa el precio');
+  const vistos = new Set();
+  p.piezas = (Array.isArray(b?.piezas) ? b.piezas : []).map(x => {
+    const item = entero(x.item), cant = Math.round(Number(x.cant) * 100) / 100;
+    if (!(item > 0) || !(cant > 0) || vistos.has(item)) throw new HttpError(400, 'Revisa las piezas del paquete');
+    vistos.add(item);
+    return {item, cant};
+  });
+  return p;
 }
 
 function negocio(b) {
@@ -52,4 +73,4 @@ function negocio(b) {
   return n;
 }
 
-module.exports = {pedido, articulo, negocio, texto, monto, entero};
+module.exports = {pedido, articulo, paquete, negocio, texto, monto, entero};

@@ -10,6 +10,7 @@ router.use('/', require('./auth.routes'));
 router.use(requiereSesion);
 router.use('/negocio', require('./negocio.routes'));
 router.use('/articulos', require('./articulos.routes'));
+router.use('/paquetes', require('./paquetes.routes'));
 router.use('/clientes', require('./clientes.routes'));
 router.use('/pedidos', require('./pedidos.routes'));
 router.get('/disponibilidad', require('../controllers/disponibilidad.controller').consultar);

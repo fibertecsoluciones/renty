@@ -3,6 +3,7 @@
 const {query, transaccion} = require('../config/database');
 const Negocio = require('./negocio.model');
 const Cliente = require('./cliente.model');
+const Paquete = require('./paquete.model');
 const Disponibilidad = require('../services/disponibilidad.service');
 const {HttpError} = require('../utils/errores');
 const {hoy} = require('../utils/fechas');
@@ -15,7 +16,8 @@ async function armar(db, filas) {
   if (!filas.length) return [];
   const ids = filas.map(f => f.id);
   // En orden (no en paralelo) porque dentro de una transacción se usa una sola conexión
-  const lin = await db.query('select pedido_id, articulo_id, cantidad, precio from pedido_articulos where pedido_id = any($1) order by id', [ids]);
+  const lin = await db.query('select pedido_id, articulo_id, cantidad, precio, paquete_linea_id from pedido_articulos where pedido_id = any($1) order by id', [ids]);
+  const paq = await db.query('select id, pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion from pedido_paquetes where pedido_id = any($1) order by id', [ids]);
   const pag = await db.query('select id, pedido_id, monto, fecha, concepto from pagos where pedido_id = any($1) order by fecha, id', [ids]);
   const dan = await db.query('select d.pedido_id, d.articulo_id, d.cantidad, d.monto, a.nombre from danos d join articulos a on a.id = d.articulo_id where d.pedido_id = any($1) order by d.id', [ids]);
   const his = await db.query('select pedido_id, estado, fecha from pedido_historial where pedido_id = any($1) order by creado_en, id', [ids]);
@@ -31,7 +33,10 @@ async function armar(db, filas) {
     rec: {d: f.recoleccion_fecha, h: hhmm(f.recoleccion_hora)},
     flete: f.flete,
     notas: f.notas,
-    lineas: por(lin.rows, f.id).map(l => ({item: l.articulo_id, cant: l.cantidad, precio: l.precio})),
+    lineas: por(lin.rows, f.id).filter(l => l.paquete_linea_id == null).map(l => ({item: l.articulo_id, cant: l.cantidad, precio: l.precio})),
+    paquetes: por(paq.rows, f.id).map(x => ({paquete: x.paquete_id, nombre: x.nombre, unidad: x.unidad, cant: x.cantidad, precio: x.precio, opcion: x.opcion})),
+    // Todas las piezas que aparta el pedido (sueltas + las de sus paquetes)
+    reservas: Object.values(por(lin.rows, f.id).reduce((m, l) => { (m[l.articulo_id] ||= {item: l.articulo_id, cant: 0}).cant += l.cantidad; return m; }, {})),
     pagos: por(pag.rows, f.id).map(p => ({id: p.id, m: p.monto, f: p.fecha, n: p.concepto})),
     cargos: por(dan.rows, f.id).map(d => ({item: d.articulo_id, cant: d.cantidad, monto: d.monto, n: d.nombre})),
     hist: por(his.rows, f.id).map(h => ({e: h.estado, f: h.fecha}))
@@ -72,6 +77,7 @@ async function fila(db, negocioId, id) {
 }
 
 async function validarArticulos(db, negocioId, lineas) {
+  if (!lineas.length) return;
   const ids = lineas.map(l => l.item);
   const r = await db.query('select id, precio from articulos where negocio_id = $1 and id = any($2)', [negocioId, ids]);
   const precios = new Map(r.rows.map(a => [a.id, a.precio]));
@@ -81,21 +87,56 @@ async function validarArticulos(db, negocioId, lineas) {
   }
 }
 
-async function guardarLineas(db, pedidoId, lineas) {
+// Completa los paquetes con su nombre, unidad y precio, y calcula todas las piezas que aparta el pedido.
+// Una pieza con cantidad fraccionaria (0.1 mesa por persona) se redondea hacia arriba.
+async function preparar(db, negocioId, d) {
+  await validarArticulos(db, negocioId, d.lineas);
+  const catalogo = d.paquetes.length ? await Paquete.listar(negocioId, db) : [];
+  const total = {};
+  for (const l of d.lineas) total[l.item] = (total[l.item] || 0) + l.cant;
+  for (const x of d.paquetes) {
+    const pq = catalogo.find(c => c.id === x.paquete);
+    if (!pq) throw new HttpError(400, 'Hay un paquete que no existe en tu catálogo');
+    x.nombre = pq.nombre; x.unidad = pq.unidad;
+    if (x.precio == null) x.precio = pq.precio;
+    if (pq.opciones.length && !pq.opciones.includes(x.opcion)) x.opcion = pq.opciones[0];
+    if (!pq.opciones.length) x.opcion = '';
+    x.piezas = pq.piezas.map(c => ({item: c.item, cant: Math.ceil(x.cant * c.cant - 1e-9)}));
+    for (const c of x.piezas) total[c.item] = (total[c.item] || 0) + c.cant;
+  }
+  return Object.entries(total).map(([item, cant]) => ({item: Number(item), cant}));
+}
+
+async function guardarLineas(db, pedidoId, d) {
+  await db.query('delete from pedido_paquetes where pedido_id = $1', [pedidoId]);
   await db.query('delete from pedido_articulos where pedido_id = $1', [pedidoId]);
-  for (const l of lineas) {
+  for (const l of d.lineas) {
     await db.query('insert into pedido_articulos (pedido_id, articulo_id, cantidad, precio) values ($1, $2, $3, $4)', [pedidoId, l.item, l.cant, l.precio]);
   }
+  for (const x of d.paquetes) {
+    const r = await db.query(
+      'insert into pedido_paquetes (pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion) values ($1, $2, $3, $4, $5, $6, $7) returning id',
+      [pedidoId, x.paquete, x.nombre, x.unidad, x.cant, x.precio, x.opcion]
+    );
+    for (const c of x.piezas) {
+      if (c.cant > 0) await db.query('insert into pedido_articulos (pedido_id, articulo_id, cantidad, precio, paquete_linea_id) values ($1, $2, $3, 0, $4)', [pedidoId, c.item, c.cant, r.rows[0].id]);
+    }
+  }
 }
+
+// Piezas que aparta un pedido ya guardado, sumadas por artículo
+const reservasDe = async (db, pedidoId) => (await db.query(
+  'select articulo_id as item, sum(cantidad)::int as cant from pedido_articulos where pedido_id = $1 group by articulo_id', [pedidoId]
+)).rows;
 
 const historial = (db, pedidoId, estado) => db.query('insert into pedido_historial (pedido_id, estado, fecha) values ($1, $2, $3)', [pedidoId, estado, hoy()]);
 
 async function crear(negocioId, d) {
   return transaccion(async db => {
     await bloquear(db, negocioId);
-    await validarArticulos(db, negocioId, d.lineas);
+    const reservas = await preparar(db, negocioId, d);
     const tipo = d.tipo === 'cotizacion' ? 'cotizacion' : 'pedido';
-    if (tipo === 'pedido') await Disponibilidad.verificar(db, negocioId, d.lineas, d.ent.d, d.rec.d, null);
+    if (tipo === 'pedido') await Disponibilidad.verificar(db, negocioId, reservas, d.ent.d, d.rec.d, null);
     const clienteId = d.cliente.nombre || d.cliente.tel ? await Cliente.guardar(db, negocioId, d.cliente) : null;
     const folio = await Negocio.siguienteFolio(db, negocioId, tipo);
     const estado = tipo === 'cotizacion' ? 'Cotización' : 'Apartado';
@@ -105,7 +146,7 @@ async function crear(negocioId, d) {
       [negocioId, tipo, folio, clienteId, d.evento, d.ent.d, d.ent.h, d.rec.d, d.rec.h, estado, d.flete, d.notas]
     );
     const id = r.rows[0].id;
-    await guardarLineas(db, id, d.lineas);
+    await guardarLineas(db, id, d);
     if (tipo === 'pedido' && d.anticipo > 0) await db.query('insert into pagos (pedido_id, monto, fecha, concepto) values ($1, $2, $3, $4)', [id, d.anticipo, hoy(), 'Anticipo']);
     await historial(db, id, estado);
     return obtener(negocioId, id, db);
@@ -116,15 +157,15 @@ async function actualizar(negocioId, id, d) {
   return transaccion(async db => {
     await bloquear(db, negocioId);
     const p = await fila(db, negocioId, id);
-    await validarArticulos(db, negocioId, d.lineas);
-    if (p.tipo === 'pedido' && Disponibilidad.OCUPAN.includes(p.estado)) await Disponibilidad.verificar(db, negocioId, d.lineas, d.ent.d, d.rec.d, id);
+    const reservas = await preparar(db, negocioId, d);
+    if (p.tipo === 'pedido' && Disponibilidad.OCUPAN.includes(p.estado)) await Disponibilidad.verificar(db, negocioId, reservas, d.ent.d, d.rec.d, id);
     const clienteId = d.cliente.nombre || d.cliente.tel ? await Cliente.guardar(db, negocioId, d.cliente) : null;
     await db.query(
       `update pedidos set cliente_id = $3, evento = $4, entrega_fecha = $5, entrega_hora = $6, recoleccion_fecha = $7, recoleccion_hora = $8,
          flete = $9, notas = $10, actualizado_en = now() where negocio_id = $1 and id = $2`,
       [negocioId, id, clienteId, d.evento, d.ent.d, d.ent.h, d.rec.d, d.rec.h, d.flete, d.notas]
     );
-    await guardarLineas(db, id, d.lineas);
+    await guardarLineas(db, id, d);
     return obtener(negocioId, id, db);
   });
 }
@@ -138,8 +179,7 @@ async function cambiarEstado(negocioId, id, estado) {
     if (p.estado === estado) return obtener(negocioId, id, db);
     const yaOcupaba = Disponibilidad.OCUPAN.includes(p.estado);
     if (!yaOcupaba && Disponibilidad.OCUPAN.includes(estado)) {
-      const lin = (await db.query('select articulo_id as item, cantidad as cant from pedido_articulos where pedido_id = $1', [id])).rows;
-      await Disponibilidad.verificar(db, negocioId, lin, p.entrega_fecha, p.recoleccion_fecha, id);
+      await Disponibilidad.verificar(db, negocioId, await reservasDe(db, id), p.entrega_fecha, p.recoleccion_fecha, id);
     }
     await db.query('update pedidos set estado = $3, actualizado_en = now() where negocio_id = $1 and id = $2', [negocioId, id, estado]);
     await historial(db, id, estado);
@@ -152,8 +192,8 @@ async function convertir(negocioId, id, d) {
     await bloquear(db, negocioId);
     const p = await fila(db, negocioId, id);
     if (p.tipo !== 'cotizacion') throw new HttpError(400, 'Este pedido ya no es cotización');
-    await validarArticulos(db, negocioId, d.lineas);
-    await Disponibilidad.verificar(db, negocioId, d.lineas, d.ent.d, d.rec.d, id);
+    const reservas = await preparar(db, negocioId, d);
+    await Disponibilidad.verificar(db, negocioId, reservas, d.ent.d, d.rec.d, id);
     const clienteId = await Cliente.guardar(db, negocioId, d.cliente);
     const folio = await Negocio.siguienteFolio(db, negocioId, 'pedido');
     await db.query(
@@ -162,7 +202,7 @@ async function convertir(negocioId, id, d) {
        where negocio_id = $1 and id = $2`,
       [negocioId, id, folio, clienteId, d.evento, d.ent.d, d.ent.h, d.rec.d, d.rec.h, d.flete, d.notas]
     );
-    await guardarLineas(db, id, d.lineas);
+    await guardarLineas(db, id, d);
     if (d.anticipo > 0) await db.query('insert into pagos (pedido_id, monto, fecha, concepto) values ($1, $2, $3, $4)', [id, d.anticipo, hoy(), 'Anticipo']);
     await historial(db, id, 'Apartado');
     return obtener(negocioId, id, db);
@@ -193,7 +233,8 @@ async function guardarDanos(negocioId, id, danos) {
     const p = await fila(db, negocioId, id);
     if (p.tipo === 'cotizacion') throw new HttpError(400, 'Una cotización no tiene daños');
     const lin = (await db.query(
-      `select pa.articulo_id, pa.cantidad, pa.precio, a.precio_reposicion from pedido_articulos pa join articulos a on a.id = pa.articulo_id where pa.pedido_id = $1`, [id]
+      `select pa.articulo_id, sum(pa.cantidad)::int as cantidad, max(pa.precio) as precio, a.precio_reposicion
+       from pedido_articulos pa join articulos a on a.id = pa.articulo_id where pa.pedido_id = $1 group by pa.articulo_id, a.precio_reposicion`, [id]
     )).rows;
     await db.query('delete from danos where pedido_id = $1', [id]);
     for (const dn of danos) {
