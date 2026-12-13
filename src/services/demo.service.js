@@ -6,7 +6,7 @@ const Paquete = require('../models/paquete.model');
 const {hoy, sumarDias} = require('../utils/fechas');
 
 const ESTADOS = ['Apartado', 'Entregado', 'Recolectado', 'Liquidado'];
-const PQ = {ban: 'Banquete de un tiempo', med: 'Medio banquete', for: 'Mesa con sillas forradas', sen: 'Mesa con sillas sencillas', tab: 'Tablón con mantel', inf: 'Mesa infantil con sillas', cof: 'Coffee break', mes: 'Mesero independiente'};
+const PQ = {ban: 'Banquete completo (un tiempo)', med: 'Medio banquete', for: 'Mesa con sillas forradas', sen: 'Mesa con sillas sencillas', tab: 'Tablón con mantel', inf: 'Mesa infantil con sillas', cof: 'Coffee break', mes: 'Mesero independiente'};
 
 // [días a la entrega, días a la recolección, hora entrega, hora recolección, evento, cliente, tel, dirección, referencia,
 //  paquetes [[código, cantidad, opción]], piezas sueltas [[código, cantidad]], flete, estado, % de anticipo, daños]
@@ -14,14 +14,14 @@ const EJEMPLOS = [
   [-6, -5, '10:00', '12:00', 'Boda civil', 'Claudia Méndez', '5551234501', 'Av. Juárez 145, Col. Centro', 'Salón Los Arcos', [['for', 6]], [], 200, 'Liquidado', 0.5],
   [-3, -2, '09:00', '18:00', 'Cumpleaños 50', 'Roberto Salinas', '5551234502', 'Calle Pino 32, Col. Las Flores', 'Casa verde, portón negro', [['tab', 6]], [['sp', 60]], 150, 'Recolectado', 0.5, [['sp', 2]]],
   [-1, 0, '11:00', '10:00', 'Comida familiar', 'Javier Ortega', '5551234503', 'Privada Encinos 8, Fracc. Real del Valle', 'Frente al parque', [['tab', 4]], [['sp', 40]], 100, 'Entregado', 0.5],
-  [0, 1, '09:00', '12:00', 'XV años', 'Martha Hernández', '5551234504', 'Jardín Las Palmas, Carretera a San Pedro km 3', 'Entrada por el estacionamiento', [['ban', 100, 'Barbacoa'], ['mes', 4]], [['ln', 1]], 300, 'Entregado', 0.5],
+  [0, 1, '09:00', '12:00', 'XV años', 'Martha Hernández', '5551234504', 'Jardín Las Palmas, Carretera a San Pedro km 3', 'Entrada por el estacionamiento', [['ban', 100], ['mes', 4]], [['ln', 1]], 300, 'Entregado', 0.5],
   [0, 1, '16:00', '11:00', 'Bautizo', 'Lupita Ramírez', '5551234505', 'Calle Morelos 210, Col. Hidalgo', 'Junto a la tienda Don Pepe', [['sen', 3]], [['nv', 1]], 100, 'Apartado', 0.3],
   [1, 2, '10:00', '13:00', 'Posada de oficina', 'Luis Sánchez', '5551234506', 'Ferretería Sánchez, Blvd. Industrial 500', 'Bodega trasera', [['tab', 6], ['cof', 40]], [['sv', 40]], 150, 'Apartado', 0.5],
   [2, 3, '08:00', '12:00', 'Primera comunión', 'Ana Gutiérrez', '5551234507', 'Calle Rosales 77, Col. Jardines', 'Casa de dos pisos color crema', [['for', 6]], [], 200, 'Apartado', 0.5],
   [5, 6, '09:00', '12:00', 'Graduación de kínder', 'Patricia Luna', '5551234508', 'Jardín de niños Benito Juárez, Calle 5 de Mayo 40', 'Patio principal', [['med', 150]], [], 300, 'Apartado', 0.5],
   [5, 6, '12:00', '10:00', 'Cumpleaños infantil', 'Diego Torres', '5551234509', 'Calle Nogal 15, Col. Arboledas', 'Portón azul', [['inf', 6]], [['sp', 40], ['ln', 1]], 150, 'Apartado', 0.3],
   [9, 10, '15:00', '11:00', 'Posada vecinal', 'Carmen Ruiz', '5551234510', 'Calle Olivos esquina con Fresnos', 'Cerrada de la calle', [['tab', 12]], [['sp', 100], ['ln', 2], ['nv', 2]], 300, 'Apartado', 0.5],
-  [14, 15, '10:00', '12:00', 'Boda religiosa', 'Sofía Castillo', '5551234511', 'Quinta San Gabriel, Camino Real 900', 'Preguntar por el encargado', [['ban', 120, 'Spaghetti y salsa'], ['mes', 5]], [['ln', 2]], 400, 'Apartado', 0.5],
+  [14, 15, '10:00', '12:00', 'Boda religiosa', 'Sofía Castillo', '5551234511', 'Quinta San Gabriel, Camino Real 900', 'Preguntar por el encargado', [['ban', 120], ['mes', 5]], [['ln', 2]], 400, 'Apartado', 0.5],
   [7, 8, '13:00', '11:00', 'Cumpleaños', 'Fernanda López', '5551234512', 'Calle Cedro 21, Col. Bosques', '', [['sen', 5], ['cof', 50]], [], 150, 'Cotización', 0]
 ];
 

@@ -76,8 +76,11 @@ document.addEventListener('click', async e => {
       if (!nom) { toast('Escribe el nombre del paquete'); break; }
       const piezas = [...document.querySelectorAll('#qPz input')].map(el => ({item: Number(el.id.slice(3)), cant: Math.max(0, Number(el.value) || 0)})).filter(x => x.cant > 0);
       const opciones = $('#qOp').value.split('\n').map(x => x.trim()).filter(Boolean);
+      const lineas = sel => $(sel).value.split('\n').map(x => x.trim()).filter(Boolean);
+      const insumos = lineas('#qIns').map(x => x.match(/^([\d.,]+)\s+(\S+)\s+(.+)$/)).filter(Boolean).map(m => ({cant: Number(m[1].replace(',', '.')), u: m[2], n: m[3]})).filter(x => x.cant > 0);
+      if (insumos.length < lineas('#qIns').length) { toast('Revisa la lista de compras: cantidad, medida y qué (ej. 0.25 kg Barbacoa)'); break; }
       b.disabled = true;
-      try { await Store.savePaquete({id: id || null, nombre: nom, cat: $('#qCat').value.trim() || 'Paquetes', unidad: $('#qUni').value.trim() || 'pieza', precio: Math.max(0, Number($('#qPre').value) || 0), desc: $('#qDes').value.trim(), opciones, piezas}); toast(piezas.length ? 'Paquete guardado' : 'Servicio guardado'); closeSheet(); }
+      try { await Store.savePaquete({id: id || null, nombre: nom, cat: $('#qCat').value.trim() || 'Paquetes', unidad: $('#qUni').value.trim() || 'pieza', precio: Math.max(0, Number($('#qPre').value) || 0), desc: $('#qDes').value.trim(), opciones, incluye: lineas('#qInc'), menu: lineas('#qMenu'), insumos, piezas}); toast(piezas.length ? 'Paquete guardado' : 'Servicio guardado'); closeSheet(); }
       catch (e) { b.disabled = false; toast(e.message); }
       break;
     }

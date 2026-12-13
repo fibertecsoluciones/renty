@@ -4,15 +4,19 @@
 function waLink(p) {
   const n = Store.negocio, t = totales(p);
   if (p.estado === 'Cotización') {
-    const lc = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}`).join('\n');
+    const lc = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}${l.det ? '\n   _' + l.det + '_' : ''}`).join('\n');
     const mc = `*${n.nombre}*\n${p.cliente.nombre ? 'Hola ' + p.cliente.nombre + ', t' : 'T'}e comparto la cotización para el ${fmtDL(p.ent.d)}:\n\n${lc}\nFlete: ${money(p.flete)}\n\n*Total: ${money(t.total)}*\n\nPara apartar se deja el 50% de anticipo. Precios válidos por 7 días, sujetos a disponibilidad.`;
     return p.cliente.tel.length >= 10 ? `https://wa.me/52${p.cliente.tel}?text=${encodeURIComponent(mc)}` : `https://wa.me/?text=${encodeURIComponent(mc)}`;
   }
-  const lin = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}`).join('\n');
+  const lin = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}${l.det ? '\n   _' + l.det + '_' : ''}`).join('\n');
   const msg = `*${n.nombre}*\nHola ${p.cliente.nombre}, te compartimos el resumen de tu pedido *${p.folio}* (${p.evento || 'evento'}):\n\n` +
     `*Entrega:* ${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)}\n*Recolección:* ${fmtDL(p.rec.d)}, ${fmtH(p.rec.h)}\n*Dirección:* ${p.cliente.dir}${p.cliente.ref ? ' (' + p.cliente.ref + ')' : ''}\n\n` +
     `${lin}\nFlete: ${money(p.flete)}${t.cargos ? '\nDaños y faltantes: ' + money(t.cargos) : ''}\n\n*Total:* ${money(t.total)}\n*Pagado:* ${money(t.pagado)}\n*Saldo pendiente:* ${money(t.saldo)}\n\nEstado: ${p.estado}. ¡Gracias por tu preferencia!`;
   return `https://wa.me/52${p.cliente.tel}?text=${encodeURIComponent(msg)}`;
+}
+function comprasHtml(p) {
+  const L = insumosDe(p);
+  return L.length ? `<details class="fold" style="margin-top:12px"><summary><span><b>Lista de compras</b><small>Comida, bebidas y personal para ${esc(p.cliente.nombre.split(' ')[0] || 'el evento')}</small></span></summary><div style="padding:4px 14px 12px">${L.map(r => `<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(r.n)}</span><b>${r.cant} ${esc(medida(r.cant, r.u))}</b></div>`).join('')}<p class="sub" style="margin:6px 0 0">Calculado con las cantidades por persona de cada paquete (las cambias en Catálogo).</p></div></details>` : '';
 }
 function verPedido(id) {
   const p = Store.pedido(id); if (!p) return;
@@ -49,7 +53,8 @@ function verPedido(id) {
     ${t.saldo > 0 && p.estado !== 'Cancelado' ? `<button class="btn ghost full" style="margin-top:10px" data-act="abono" data-id="${p.id}">Registrar un abono</button>` : ''}
     ${['Entregado', 'Recolectado'].includes(p.estado) || (p.cargos || []).length ? `<button class="btn bad full" style="margin-top:8px" data-act="danos" data-id="${p.id}">${(p.cargos || []).length ? `Daños y faltantes: ${p.cargos.map(c => c.cant + ' ' + esc(c.n.split(' ')[0].toLowerCase())).join(', ')}` : '¿Algo regresó roto o faltó?'}</button>` : ''}
     <h2>Lo que se rentó</h2>
-    <table>${renglones(p).map(l => `<tr><td style="font-weight:700;width:5.5em">${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}</table>
+    <table>${renglones(p).map(l => `<tr><td style="font-weight:700;width:5.5em">${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}${l.det ? `<div class="sub" style="font-size:13px">${esc(l.det)}</div>` : ''}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}</table>
+    ${comprasHtml(p)}
     ${(p.paquetes || []).some(x => Store.paquete(x.paquete)?.piezas.length) ? `<details class="fold" style="margin-top:12px"><summary><span><b>Piezas que se apartan</b><small>Lo que sale de bodega para este pedido</small></span></summary><div style="padding:4px 14px 12px">${piezasDe(p).map(r => `<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(Store.item(r.item)?.nombre || 'Artículo')}</span><b>${r.cant}</b></div>`).join('')}</div></details>` : ''}
     <details class="fold" style="margin-top:22px"><summary><span><b>Más opciones</b><small>Editar, corregir estado, pagos e historial</small></span></summary>
     <div style="padding:6px 2px">
@@ -72,7 +77,7 @@ function verCotizacion(p) {
     <button class="btn full" style="background:var(--brand);color:#fff;min-height:54px;font-size:17px;margin-top:12px" data-act="convertir" data-id="${p.id}">El cliente aceptó: convertir en pedido</button>
     <a class="btn wa full" style="margin-top:8px" href="${esc(waLink(p))}" target="_blank" rel="noopener">${WA_ICON}Mandar cotización por WhatsApp</a>
     <h2>Qué incluye</h2>
-    <table>${renglones(p).map(l => `<tr><td>${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}<tr><td></td><td>Flete</td><td class="n">${money(p.flete)}</td></tr></table>
+    <table>${renglones(p).map(l => `<tr><td>${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}${l.det ? `<div class="sub" style="font-size:13px">${esc(l.det)}</div>` : ''}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}<tr><td></td><td>Flete</td><td class="n">${money(p.flete)}</td></tr></table>
     <button class="btn bad full" style="margin-top:18px" data-act="borrar-cot" data-id="${p.id}">Borrar cotización</button>
     <p class="demo">Si no hay número, WhatsApp te deja elegir el contacto.</p>`);
   sheetDe = p.id;

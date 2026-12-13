@@ -11,6 +11,12 @@ function cargaLista(dia, modo) {
   const rows = Store.items.filter(it => m.has(it.id)).map(it => ({it, ...m.get(it.id), k: `${dia}|${modo}|${it.id}`}));
   return {P, rows};
 }
+// Compras del día: insumos de todos los pedidos que salen ese día (barbacoa, refrescos, hielo…)
+function comprasDia(P) {
+  const m = new Map();
+  for (const p of P) for (const r of insumosDe(p)) { const k = r.n + '|' + r.u, x = m.get(k) || {...r, cant: 0}; x.cant += r.cant; m.set(k, x); }
+  return m.size ? `<div class="panel" style="margin-top:10px;background:var(--bg)"><b>Compras para estos eventos</b>${[...m.values()].map(r => `<div class="row" style="justify-content:space-between;padding:3px 0"><span>${esc(r.n)}</span><b>${Math.round(r.cant * 10) / 10} ${esc(medida(Math.round(r.cant * 10) / 10, r.u))}</b></div>`).join('')}</div>` : '';
+}
 function cargaHtml() {
   const T = today();
   const {P, rows} = cargaLista(cargaDia, cargaModo);
@@ -29,6 +35,7 @@ function cargaHtml() {
       <span class="box">${ok ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>' : ''}</span>
       <span class="q">${r.cant}</span><span class="nm">${esc(r.it.nombre)}<small>${esc(r.de.join(' · '))}</small></span></button>`; }).join('')}
     ${hechos === rows.length ? `<div class="inc" style="margin-top:8px"><b>Todo listo.</b> ${cargaModo === 'sube' ? 'La camioneta va completa' : 'Todo regresó a bodega'}.</div>` : ''}
+    ${cargaModo === 'sube' ? comprasDia(P) : ''}
     <p class="sub" style="margin:8px 0 0">${P.length} pedido${P.length === 1 ? '' : 's'}: ${P.map(p => esc(p.cliente.nombre.split(' ')[0])).join(', ')}</p>`
     : `<div class="empty" style="margin-top:8px">${cargaModo === 'sube' ? 'No hay entregas' : 'No hay recolecciones'} ${cargaDia === T ? 'hoy' : 'mañana'}</div>`}
   </div></details>`;

@@ -5,9 +5,26 @@ const ocupa = p => p.estado === 'Apartado' || p.estado === 'Entregado';
 // Lo que se cobra: paquetes y piezas sueltas, cada uno con su cantidad y precio
 function renglones(p) {
   return [
-    ...(p.paquetes || []).map(x => ({cant: x.cant, nombre: x.nombre + (x.opcion ? ` (${x.opcion})` : ''), unidad: x.unidad, precio: x.precio})),
+    ...(p.paquetes || []).map(x => ({cant: x.cant, nombre: x.nombre + (x.opcion ? ` (${x.opcion})` : ''), unidad: x.unidad, precio: x.precio, det: detallePaq(Store.paquete(x.paquete))})),
     ...p.lineas.map(l => ({cant: l.cant, nombre: Store.item(l.item)?.nombre || 'Artículo', unidad: 'pieza', precio: l.precio}))
   ];
+}
+// "Incluye: … · Menú: …" de un paquete, para la nota y el WhatsApp
+function detallePaq(pq) {
+  if (!pq) return '';
+  return [pq.incluye?.length ? 'Incluye: ' + pq.incluye.join(', ') : '', pq.menu?.length ? 'Menú: ' + pq.menu.join(', ') : ''].filter(Boolean).join(' · ');
+}
+// Lo que hay que comprar para el evento (insumos por unidad × cantidad, redondeado hacia arriba)
+// "1 bolsas" → "1 bolsa"
+const medida = (n, u) => (n === 1 && /[^s]s$/.test(u) && !/^(kg|lts?)$/i.test(u) ? u.replace(/es$/, '').replace(/s$/, '') : u);
+const MEDIDA = /^(kg|kilos?|l|litros?|lts?)$/i;
+function insumosDe(p) {
+  const m = new Map();
+  for (const x of p.paquetes || []) for (const i of Store.paquete(x.paquete)?.insumos || []) {
+    const k = i.n + '|' + i.u, r = m.get(k) || {n: i.n, u: i.u, cant: 0};
+    r.cant += x.cant * i.cant; m.set(k, r);
+  }
+  return [...m.values()].map(r => ({...r, cant: MEDIDA.test(r.u) ? Math.ceil(r.cant * 2 - 1e-9) / 2 : Math.ceil(r.cant - 1e-9)}));
 }
 // Todas las piezas que aparta (sueltas + las de cada paquete; 0.1 mesa por persona se redondea hacia arriba)
 function expandir(p) {

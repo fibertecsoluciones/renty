@@ -118,7 +118,7 @@ const Store = {
   /* Paquetes y servicios */
   savePaquete(pq) {
     return this.trabajo(async () => {
-      const cuerpo = {nombre: pq.nombre, cat: pq.cat, unidad: pq.unidad, precio: pq.precio, desc: pq.desc, opciones: pq.opciones, piezas: pq.piezas};
+      const cuerpo = {nombre: pq.nombre, cat: pq.cat, unidad: pq.unidad, precio: pq.precio, desc: pq.desc, opciones: pq.opciones, incluye: pq.incluye, menu: pq.menu, insumos: pq.insumos, piezas: pq.piezas};
       const r = pq.id ? await api('PUT', `/paquetes/${pq.id}`, cuerpo) : await api('POST', '/paquetes', cuerpo);
       const i = this.data.paquetes.findIndex(x => String(x.id) === String(r.id));
       if (i >= 0) this.data.paquetes[i] = r; else this.data.paquetes.push(r);

@@ -153,7 +153,7 @@ function syncForm(rebuild) {
     if (rebuild && $('#fPaq')) {
       const cats = [...new Set(Store.paquetes.map(x => x.cat))];
       $('#fPaq').innerHTML = cats.map(c => `<h3 class="cath">${esc(c)}</h3>` + Store.paquetes.filter(x => x.cat === c).map(pq => `<div class="line pq" id="pl-${pq.id}"><div style="min-width:0"><div class="nm">${esc(pq.nombre)}</div>
-        <div class="sub" style="font-size:13px">${esc(pq.desc || '')}</div><div class="av" id="pa-${pq.id}"></div><div class="chips wrap" id="po-${pq.id}"></div></div>
+        <div class="sub" style="font-size:13px">${esc(detallePaq(pq) || pq.desc || '')}</div><div class="av" id="pa-${pq.id}"></div><div class="chips wrap" id="po-${pq.id}"></div></div>
         <div class="row" style="gap:6px;flex-wrap:nowrap;align-self:flex-start">${pq.unidad === 'persona' ? `<button class="chip" data-act="pmas10" data-i="${pq.id}" aria-label="Diez más">+10</button>` : ''}
         <div class="step"><button data-act="pmenos" data-i="${pq.id}" aria-label="Menos">−</button><input id="pq-${pq.id}" type="number" inputmode="numeric" min="0" value="${(p.paquetes.find(y => y.paquete === pq.id) || {}).cant || 0}" aria-label="Cantidad de ${esc(pq.nombre)}"><button data-act="pmas" data-i="${pq.id}" aria-label="Más">+</button></div></div></div>`).join('')).join('')
         || '<p class="sub">Aún no tienes paquetes. Créalos en Catálogo.</p>';

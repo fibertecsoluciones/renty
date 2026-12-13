@@ -50,9 +50,16 @@ function articulo(b) {
   return a;
 }
 
+const lista = a => (Array.isArray(a) ? a : []).map(o => texto(o, 80)).filter(Boolean).slice(0, 20);
+
 function paquete(b) {
   const p = {nombre: texto(b?.nombre, 120), cat: texto(b?.cat, 60) || 'Paquetes', unidad: texto(b?.unidad, 30) || 'paquete', precio: monto(b?.precio),
-    desc: texto(b?.desc, 500), opciones: (Array.isArray(b?.opciones) ? b.opciones : []).map(o => texto(o, 80)).filter(Boolean).slice(0, 20)};
+    desc: texto(b?.desc, 500), opciones: lista(b?.opciones), incluye: lista(b?.incluye), menu: lista(b?.menu)};
+  p.insumos = (Array.isArray(b?.insumos) ? b.insumos : []).slice(0, 30).map(x => {
+    const n = texto(x?.n, 80), cant = Math.round(Number(x?.cant) * 1000) / 1000, u = texto(x?.u, 30);
+    if (!n || !(cant > 0)) throw new HttpError(400, 'Revisa la lista de compras del paquete');
+    return {n, cant, u};
+  });
   if (!p.nombre) throw new HttpError(400, 'Escribe el nombre del paquete');
   if (Number.isNaN(p.precio)) throw new HttpError(400, 'Revisa el precio');
   const vistos = new Set();
