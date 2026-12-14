@@ -17,7 +17,7 @@ async function armar(db, filas) {
   const ids = filas.map(f => f.id);
   // En orden (no en paralelo) porque dentro de una transacción se usa una sola conexión
   const lin = await db.query('select pedido_id, articulo_id, cantidad, precio, paquete_linea_id from pedido_articulos where pedido_id = any($1) order by id', [ids]);
-  const paq = await db.query('select id, pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion from pedido_paquetes where pedido_id = any($1) order by id', [ids]);
+  const paq = await db.query('select id, pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion, elecciones, extras from pedido_paquetes where pedido_id = any($1) order by id', [ids]);
   const pag = await db.query('select id, pedido_id, monto, fecha, concepto from pagos where pedido_id = any($1) order by fecha, id', [ids]);
   const dan = await db.query('select d.pedido_id, d.articulo_id, d.cantidad, d.monto, a.nombre from danos d join articulos a on a.id = d.articulo_id where d.pedido_id = any($1) order by d.id', [ids]);
   const his = await db.query('select pedido_id, estado, fecha from pedido_historial where pedido_id = any($1) order by creado_en, id', [ids]);
@@ -34,7 +34,7 @@ async function armar(db, filas) {
     flete: f.flete,
     notas: f.notas,
     lineas: por(lin.rows, f.id).filter(l => l.paquete_linea_id == null).map(l => ({item: l.articulo_id, cant: l.cantidad, precio: l.precio})),
-    paquetes: por(paq.rows, f.id).map(x => ({paquete: x.paquete_id, nombre: x.nombre, unidad: x.unidad, cant: x.cantidad, precio: x.precio, opcion: x.opcion})),
+    paquetes: por(paq.rows, f.id).map(x => ({paquete: x.paquete_id, nombre: x.nombre, unidad: x.unidad, cant: x.cantidad, precio: x.precio, opcion: x.opcion, elige: x.elecciones || {}, extras: x.extras || []})),
     // Todas las piezas que aparta el pedido (sueltas + las de sus paquetes)
     reservas: Object.values(por(lin.rows, f.id).reduce((m, l) => { (m[l.articulo_id] ||= {item: l.articulo_id, cant: 0}).cant += l.cantidad; return m; }, {})),
     pagos: por(pag.rows, f.id).map(p => ({id: p.id, m: p.monto, f: p.fecha, n: p.concepto})),
@@ -101,10 +101,34 @@ async function preparar(db, negocioId, d) {
     if (x.precio == null) x.precio = pq.precio;
     if (pq.opciones.length && !pq.opciones.includes(x.opcion)) x.opcion = pq.opciones[0];
     if (!pq.opciones.length) x.opcion = '';
-    x.piezas = pq.piezas.map(c => ({item: c.item, cant: Math.ceil(x.cant * c.cant - 1e-9)}));
+    // Pieza elegida por el cliente: otra de la misma categoría (ej. silla Tiffany dorada en vez de plegable)
+    const elige = {};
+    for (const c of pq.piezas) {
+      const otra = c.elegible ? Number(x.elige?.[c.item]) : 0;
+      if (otra && otra !== c.item) {
+        if (!await mismaCategoria(db, negocioId, c.item, otra)) throw new HttpError(400, 'La pieza elegida no es del mismo tipo');
+        elige[c.item] = otra;
+      }
+    }
+    x.elige = elige;
+    x.piezas = pq.piezas.map(c => ({item: elige[c.item] || c.item, cant: Math.ceil(x.cant * c.cant - 1e-9)}));
+    // Extras (meseros, refresco…): lo calculado por invitados es lo incluido; si piden más, se cobra aparte
+    x.extras = pq.extras.map(e => {
+      const base = cantidadExtra(x.cant * e.a / e.b, e.u), pedida = x.extras?.find(y => y.n === e.n);
+      return {n: e.n, u: e.u, tipo: e.tipo, base, cant: pedida ? pedida.cant : base, precio: e.precio};
+    });
     for (const c of x.piezas) total[c.item] = (total[c.item] || 0) + c.cant;
   }
   return Object.entries(total).map(([item, cant]) => ({item: Number(item), cant}));
+}
+
+const MEDIDA = /^(kg|kilos?|l|litros?|lts?)$/i;
+// Redondea hacia arriba: medio kilo o medio litro en medidas, piezas completas en lo demás
+const cantidadExtra = (v, u) => (MEDIDA.test(u) ? Math.ceil(v * 2 - 1e-9) / 2 : Math.ceil(v - 1e-9));
+
+async function mismaCategoria(db, negocioId, a, b) {
+  const r = await db.query('select count(distinct categoria)::int as c, count(*)::int as n from articulos where negocio_id = $1 and id = any($2) and activo', [negocioId, [a, b]]);
+  return r.rows[0].n === 2 && r.rows[0].c === 1;
 }
 
 async function guardarLineas(db, pedidoId, d) {
@@ -115,8 +139,8 @@ async function guardarLineas(db, pedidoId, d) {
   }
   for (const x of d.paquetes) {
     const r = await db.query(
-      'insert into pedido_paquetes (pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion) values ($1, $2, $3, $4, $5, $6, $7) returning id',
-      [pedidoId, x.paquete, x.nombre, x.unidad, x.cant, x.precio, x.opcion]
+      'insert into pedido_paquetes (pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion, elecciones, extras) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id',
+      [pedidoId, x.paquete, x.nombre, x.unidad, x.cant, x.precio, x.opcion, JSON.stringify(x.elige), JSON.stringify(x.extras)]
     );
     for (const c of x.piezas) {
       if (c.cant > 0) await db.query('insert into pedido_articulos (pedido_id, articulo_id, cantidad, precio, paquete_linea_id) values ($1, $2, $3, 0, $4)', [pedidoId, c.item, c.cant, r.rows[0].id]);

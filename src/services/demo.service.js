@@ -6,7 +6,7 @@ const Paquete = require('../models/paquete.model');
 const {hoy, sumarDias} = require('../utils/fechas');
 
 const ESTADOS = ['Apartado', 'Entregado', 'Recolectado', 'Liquidado'];
-const PQ = {ban: 'Banquete completo (un tiempo)', med: 'Medio banquete', for: 'Mesa con sillas forradas', sen: 'Mesa con sillas sencillas', tab: 'Tablón con mantel', inf: 'Mesa infantil con sillas', cof: 'Coffee break', mes: 'Mesero independiente'};
+const PQ = {ban: 'Banquete completo', med: 'Medio banquete', for: 'Mesa con sillas forradas', sen: 'Mesa con sillas sencillas', tab: 'Tablón con mantel', inf: 'Mesa infantil con sillas', cof: 'Coffee break', mes: 'Mesero independiente'};
 
 // [días a la entrega, días a la recolección, hora entrega, hora recolección, evento, cliente, tel, dirección, referencia,
 //  paquetes [[código, cantidad, opción]], piezas sueltas [[código, cantidad]], flete, estado, % de anticipo, daños]
@@ -48,8 +48,11 @@ async function cargarEjemplos(db, negocioId) {
       const pq = paquetes.find(x => x.nombre === PQ[c]);
       total += cant * pq.precio;
       const linea = (await db.query(
-        'insert into pedido_paquetes (pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion) values ($1, $2, $3, $4, $5, $6, $7) returning id',
-        [p, pq.id, pq.nombre, pq.unidad, cant, pq.precio, opcion || '']
+        'insert into pedido_paquetes (pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion, extras) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id',
+        [p, pq.id, pq.nombre, pq.unidad, cant, pq.precio, opcion || '', JSON.stringify(pq.extras.map(e => {
+          const base = /^(kg|litros)$/.test(e.u) ? Math.ceil(cant * e.a / e.b * 2 - 1e-9) / 2 : Math.ceil(cant * e.a / e.b - 1e-9);
+          return {n: e.n, u: e.u, tipo: e.tipo, base, cant: base, precio: e.precio};
+        }))]
       )).rows[0].id;
       for (const pz of pq.piezas) await db.query('insert into pedido_articulos (pedido_id, articulo_id, cantidad, precio, paquete_linea_id) values ($1, $2, $3, 0, $4)', [p, pz.item, Math.ceil(cant * pz.cant - 1e-9), linea]);
     }

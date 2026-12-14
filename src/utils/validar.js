@@ -34,7 +34,10 @@ function pedido(b, {cotizacion = false} = {}) {
   const paquetes = (Array.isArray(b.paquetes) ? b.paquetes : []).map(x => {
     const paquete = entero(x.paquete), cant = entero(x.cant), precio = x.precio == null ? null : monto(x.precio);
     if (!(paquete > 0) || !(cant > 0) || Number.isNaN(precio)) throw new HttpError(400, 'Revisa las cantidades de los paquetes');
-    return {paquete, cant, precio, opcion: texto(x.opcion, 80)};
+    const elige = {};
+    for (const [k, v] of Object.entries(x.elige && typeof x.elige === 'object' ? x.elige : {})) if (entero(k) > 0 && entero(v) > 0) elige[entero(k)] = entero(v);
+    const extras = (Array.isArray(x.extras) ? x.extras : []).slice(0, 30).map(e => ({n: texto(e?.n, 80), cant: Math.max(0, Math.round(Number(e?.cant) * 10) / 10 || 0)})).filter(e => e.n);
+    return {paquete, cant, precio, opcion: texto(x.opcion, 80), elige, extras};
   });
   if (!lineas.length && !paquetes.length) throw new HttpError(400, 'Agrega al menos un paquete o artículo');
   const flete = monto(b.flete || 0), anticipo = monto(b.anticipo || 0);
@@ -54,20 +57,20 @@ const lista = a => (Array.isArray(a) ? a : []).map(o => texto(o, 80)).filter(Boo
 
 function paquete(b) {
   const p = {nombre: texto(b?.nombre, 120), cat: texto(b?.cat, 60) || 'Paquetes', unidad: texto(b?.unidad, 30) || 'paquete', precio: monto(b?.precio),
-    desc: texto(b?.desc, 500), opciones: lista(b?.opciones), incluye: lista(b?.incluye), menu: lista(b?.menu)};
-  p.insumos = (Array.isArray(b?.insumos) ? b.insumos : []).slice(0, 30).map(x => {
-    const n = texto(x?.n, 80), cant = Math.round(Number(x?.cant) * 1000) / 1000, u = texto(x?.u, 30);
-    if (!n || !(cant > 0)) throw new HttpError(400, 'Revisa la lista de compras del paquete');
-    return {n, cant, u};
+    desc: texto(b?.desc, 500), opciones: lista(b?.opciones), incluye: lista(b?.incluye)};
+  p.extras = (Array.isArray(b?.extras) ? b.extras : []).slice(0, 30).map(x => {
+    const n = texto(x?.n, 80), u = texto(x?.u, 30), a = Number(x?.a), bb = Number(x?.b) || 1, precio = monto(x?.precio || 0);
+    if (!n || !(a > 0) || !(bb > 0) || Number.isNaN(precio)) throw new HttpError(400, `Revisa la cantidad de "${n || 'un extra'}"`);
+    return {n, u, a, b: bb, precio, tipo: ['personal', 'bebida', 'comida'].includes(x?.tipo) ? x.tipo : 'otro'};
   });
   if (!p.nombre) throw new HttpError(400, 'Escribe el nombre del paquete');
   if (Number.isNaN(p.precio)) throw new HttpError(400, 'Revisa el precio');
   const vistos = new Set();
   p.piezas = (Array.isArray(b?.piezas) ? b.piezas : []).map(x => {
-    const item = entero(x.item), cant = Math.round(Number(x.cant) * 100) / 100;
+    const item = entero(x.item), cant = Math.round(Number(x.cant) * 10000) / 10000;
     if (!(item > 0) || !(cant > 0) || vistos.has(item)) throw new HttpError(400, 'Revisa las piezas del paquete');
     vistos.add(item);
-    return {item, cant};
+    return {item, cant, elegible: !!x.elegible};
   });
   return p;
 }

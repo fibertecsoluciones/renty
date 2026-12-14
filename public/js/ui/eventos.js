@@ -56,7 +56,7 @@ document.addEventListener('click', async e => {
       try { const c = await Store.crearPedido({...draft, estado: 'Cotización', _ant: 0}); draft = null; verPedido(c.id); exito('Cotización lista', 'No se apartó nada del inventario. Mándala por WhatsApp y, si el cliente acepta, la conviertes en pedido con un toque.', c); }
       catch (e) { b.disabled = false; $('#fErr').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; }
       break; }
-    case 'convertir': { draft = JSON.parse(JSON.stringify(Store.pedido(id))); draft._conv = true; draft._draft = true; draft.paquetes = draft.paquetes || []; draft._tab = 'paq'; draft._ant = 0; draft._step = draft.cliente.nombre && draft.cliente.tel.length >= 10 ? 3 : 2; formPedido(); break; }
+    case 'convertir': { draft = JSON.parse(JSON.stringify(Store.pedido(id))); draft._conv = true; prepDraft(draft); draft._ant = 0; draft._step = draft.cliente.nombre && draft.cliente.tel.length >= 10 ? 3 : 2; formPedido(); break; }
     case 'borrar-cot': ask('Borrar cotización', 'La cotización se elimina de la lista.', 'Borrar', () => Store.borrarPedido(id).then(() => { toast('Cotización borrada'); closeSheet(); }).catch(e => toast(e.message))); break;
     case 'danos': verDanos(id); break;
     case 'd-mas': case 'd-menos': { const el = document.getElementById('d-' + b.dataset.i); el.value = Math.min(Number(el.dataset.max), Math.max(0, (parseInt(el.value, 10) || 0) + (a === 'd-mas' ? 1 : -1))); sumDanos(); break; }
@@ -64,27 +64,6 @@ document.addEventListener('click', async e => {
       const p = Store.pedido(id), cargos = [];
       document.querySelectorAll('#dBody input').forEach(el => { const cant = Math.min(Number(el.dataset.max), Math.max(0, parseInt(el.value, 10) || 0)); if (cant) { const it = Number(el.id.slice(2)); cargos.push({item: it, cant, monto: cant * Number(el.dataset.repo), n: Store.item(it)?.nombre || it}); } });
       cambiar(id, x => { x.cargos = cargos; if (x.estado === 'Liquidado' && totales(x).saldo > 0) { x.estado = 'Recolectado'; x.hist.push({e: 'Recolectado', f: today()}); } }, cargos.length ? `Se sumaron ${money(cargos.reduce((s, c) => s + c.monto, 0))} al saldo` : 'Sin daños ni faltantes'); break; }
-    case 'pmas': case 'pmenos': { const c = (draft.paquetes.find(x => String(x.paquete) === b.dataset.i) || {}).cant || 0; setPaq(b.dataset.i, Math.max(0, c + (a === 'pmas' ? 1 : -1)), true); break; }
-    case 'pmas10': { const c = (draft.paquetes.find(x => String(x.paquete) === b.dataset.i) || {}).cant || 0; setPaq(b.dataset.i, c + 10, true); break; }
-    case 'f-op': setOpcion(b.dataset.p, b.dataset.o); break;
-    case 'f-tab': draft._tab = b.dataset.t; document.querySelectorAll('[data-act=f-tab]').forEach(c => c.classList.toggle('on', c === b)); $('#fPaq').hidden = draft._tab !== 'paq'; $('#fLin').hidden = draft._tab !== 'lin'; break;
-    case 'cat-tab': catTab = b.dataset.t; render(); break;
-    case 'paq': formPaquete(id); break;
-    case 'paq-nuevo': formPaquete(''); break;
-    case 'paq-guardar': {
-      const nom = $('#qNom').value.trim();
-      if (!nom) { toast('Escribe el nombre del paquete'); break; }
-      const piezas = [...document.querySelectorAll('#qPz input')].map(el => ({item: Number(el.id.slice(3)), cant: Math.max(0, Number(el.value) || 0)})).filter(x => x.cant > 0);
-      const opciones = $('#qOp').value.split('\n').map(x => x.trim()).filter(Boolean);
-      const lineas = sel => $(sel).value.split('\n').map(x => x.trim()).filter(Boolean);
-      const insumos = lineas('#qIns').map(x => x.match(/^([\d.,]+)\s+(\S+)\s+(.+)$/)).filter(Boolean).map(m => ({cant: Number(m[1].replace(',', '.')), u: m[2], n: m[3]})).filter(x => x.cant > 0);
-      if (insumos.length < lineas('#qIns').length) { toast('Revisa la lista de compras: cantidad, medida y qué (ej. 0.25 kg Barbacoa)'); break; }
-      b.disabled = true;
-      try { await Store.savePaquete({id: id || null, nombre: nom, cat: $('#qCat').value.trim() || 'Paquetes', unidad: $('#qUni').value.trim() || 'pieza', precio: Math.max(0, Number($('#qPre').value) || 0), desc: $('#qDes').value.trim(), opciones, incluye: lineas('#qInc'), menu: lineas('#qMenu'), insumos, piezas}); toast(piezas.length ? 'Paquete guardado' : 'Servicio guardado'); closeSheet(); }
-      catch (e) { b.disabled = false; toast(e.message); }
-      break;
-    }
-    case 'paq-borrar': ask('Quitar paquete', 'Deja de aparecer al cotizar. Los pedidos que ya lo tienen no cambian.', 'Quitar', () => Store.borrarPaquete(id).then(() => { toast('Paquete quitado'); closeSheet(); }).catch(e => toast(e.message))); break;
     case 'mas10': { const c = (draft.lineas.find(l => String(l.item) === b.dataset.i) || {}).cant || 0; setCant(b.dataset.i, c + 10, true); break; }
     case 'abono': { const p = Store.pedido(id), s = totales(p).saldo;
       ask('Registrar abono', `Saldo actual ${money(s)}.`, 'Guardar abono', () => { const m = Math.min(s, Math.max(0, Number($('#mAbono').value) || 0)); if (!m) return; p.pagos.push({m, f: today(), n: 'Abono'}); Store.savePedido(p); toast(`Abono de ${money(m)} registrado`); verPedido(id); },
@@ -119,6 +98,7 @@ document.addEventListener('click', async e => {
     case 'tour-sig': if (tourI < TOUR.length - 1) showTour(tourI + 1); else finTour(); break;
     case 'tour-fin': finTour(); break;
     case 'tour': closeSheet(); showTour(0); break;
+    default: if (!actForm(a, b)) actCatalogo(a, b, id); break;
     case 'm-si': { const fn = modalFn; fn && fn(); closeModal(); break; }
   }
 });

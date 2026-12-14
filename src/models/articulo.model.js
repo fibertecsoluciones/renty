@@ -11,10 +11,10 @@ const BASE = [
   ['sc', 'Silla crossback madera', 'Sillas', 'Crossback', 'Madera natural', 60, 45, 1200],
   ['st', 'Silla Tiffany chocolate', 'Sillas', 'Tiffany', 'Chocolate', 80, 45, 900],
   ['sd', 'Silla Tiffany dorada', 'Sillas', 'Tiffany', 'Dorado', 40, 50, 950],
-  ['si', 'Silla infantil', 'Sillas', 'Infantil', 'Colores', 60, 10, 200],
+  ['si', 'Silla infantil', 'Infantil', 'Infantil', 'Colores', 60, 10, 200],
   ['mr', 'Mesa redonda 10 personas', 'Mesas', 'Redonda', '', 20, 120, 1800],
   ['mt', 'Tablón rectangular 2.40 m', 'Mesas', 'Tablón', '', 25, 90, 1500],
-  ['mi', 'Mesa infantil', 'Mesas', 'Infantil', 'Colores', 10, 60, 700],
+  ['mi', 'Mesa infantil', 'Infantil', 'Infantil', 'Colores', 10, 60, 700],
   ['xr', 'Mantel redondo blanco', 'Mantelería', 'Redondo', 'Blanco', 30, 50, 400],
   ['xl', 'Mantel largo redondo blanco', 'Mantelería', 'Redondo hasta el piso', 'Blanco', 20, 80, 600],
   ['xt', 'Mantel rectangular blanco', 'Mantelería', 'Rectangular', 'Blanco', 30, 45, 350],
@@ -23,7 +23,8 @@ const BASE = [
   ['lz', 'Juego de loza (plato, cubiertos y vaso)', 'Loza', 'Juego', 'Blanco', 300, 12, 120],
   ['ln', 'Toldo 6 x 8 m', 'Toldos', '6 x 8 m', 'Blanco', 3, 1200, 6000],
   ['nv', 'Nevera grande', 'Equipo', 'Grande', '', 6, 350, 2500],
-  ['cm', 'Cinturón y moño para silla', 'Mantelería', 'Cinturón y moño', 'Rosa', 200, 10, 80],
+  ['cm', 'Moño rosa para silla', 'Moños', 'Cinturón y moño', 'Rosa', 200, 10, 80],
+  ['cd', 'Moño dorado para silla', 'Moños', 'Cinturón y moño', 'Dorado', 150, 10, 80],
   ['cr', 'Vaso de cristal', 'Cristalería', 'Vaso', 'Transparente', 300, 5, 40]
 ];
 
