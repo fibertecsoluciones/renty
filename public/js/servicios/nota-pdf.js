@@ -24,7 +24,6 @@ const condiciones = n => (n.clausulas || '').split('\n').map(c => c.trim()).filt
 function filasContrato(p) {
   return [
     ...renglones(p).map(l => ({cant: `${l.cant}${unidadTxt(l.cant, l.unidad)}`, desc: l.nombre, det: l.det || '', imp: l.cant * l.precio})),
-    ...(Number(p.flete) ? [{cant: '', desc: 'Flete / envío', det: '', imp: Number(p.flete)}] : []),
     ...(p.cargos || []).map(c => ({cant: String(c.cant), desc: 'Daño o faltante: ' + c.n, det: '', imp: c.monto}))
   ];
 }

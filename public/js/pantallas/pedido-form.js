@@ -58,7 +58,7 @@ function formPedido() {
         ${SUELTAS.filter(([c]) => Store.items.some(it => it.cat === c)).map(([c, l]) => `<button class="chip sm ${p._cat === c ? 'on' : ''}" data-act="f-cat" data-c="${esc(c)}">+ ${esc(l)}</button>`).join('')}</div>
       <details class="fold" id="fSueltas" style="margin-top:10px" ${p.lineas.length || p._cat ? 'open' : ''}><summary><span><b>${p._cat ? esc((SUELTAS.find(([c]) => c === p._cat) || [, p._cat])[1]) : 'Piezas sueltas'}</b><small>Por pieza, sin paquete</small></span></summary><div id="fLin" style="padding:0 14px 6px"></div></details></div>
     <div class="fsec"><b>Cobro</b>
-      <div class="g2"><div><label for="fFl">Flete</label><input id="fFl" type="number" inputmode="decimal" min="0" value="${p.flete}"></div><div></div></div>
+      <div class="g2"><div><label for="fFl">Flete</label><input id="fFl" type="number" inputmode="decimal" min="0" value="${p.flete}"></div><p class="sub" style="font-size:13px;margin:26px 0 0">El cliente no ve el flete, solo el total.</p></div>
       <input id="fNo" value="${esc(p.notas)}" placeholder="Nota (opcional)" aria-label="Nota" style="margin-top:8px"></div>`;
   syncForm(true);
   const box2 = document.querySelector('#sheetBox .box'); if (box2 && scroll) box2.scrollTop = scroll;
