@@ -78,7 +78,7 @@ function formItem(id) {
     : {id: '', nombre: '', cat: 'Mantelería', modelo: 'Redonda', color: 'Blanco', stock: 10, precio: 50, repo: 0, que: 'mantel'};
   itEd._nom = !!it && itEd.que !== 'otro' && nombreAuto(itEd) !== it.nombre;   // nombre escrito a mano: no se lo cambiamos
   openSheet(id ? 'Editar pieza' : 'Nueva pieza', '<div id="iBody"></div>',
-    `<button class="btn pri full" data-act="item-guardar" data-id="${esc(itEd.id)}">${id ? 'Guardar' : 'Agregar al inventario'}</button>`);
+    `<div class="row" style="flex-wrap:nowrap">${id ? `<button class="btn ghost" data-act="item-borrar" data-id="${esc(itEd.id)}">Borrar</button>` : ''}<button class="btn pri" style="flex:1" data-act="item-guardar" data-id="${esc(itEd.id)}">${id ? 'Guardar' : 'Agregar al inventario'}</button></div>`);
   pintarItem();
 }
 function leerItem() {
@@ -192,7 +192,7 @@ function pintarPaquete() {
     <select id="pe-add" aria-label="Agregar de tu bodega" style="margin-top:10px"><option value="">+ Agregar de mi bodega…</option>${cats.map(c => `<optgroup label="${esc(c)}">${Store.items.filter(i => i.cat === c && !usados.has(i.id)).map(i => `<option value="${i.id}">${esc(i.nombre)}</option>`).join('')}</optgroup>`).join('')}</select>
     <div class="chips wrap" style="margin-top:8px">${EXTRAS.map(x => `<button class="chip sm" data-act="pe-extra" data-k="${x.k}">+ ${x.k}</button>`).join('')}</div>
     <p class="sub" style="margin-top:12px">Al cotizar se aparta esto de tu bodega. El precio y las cantidades se pueden cambiar en cada pedido.</p>`}`,
-    `<div class="row" style="flex-wrap:nowrap">${e.id ? `<button class="btn ghost" data-act="pe-borrar" data-id="${e.id}">Quitar</button>` : ''}<button class="btn pri" style="flex:1" data-act="pe-guardar">Guardar</button></div>`);
+    `<div class="row" style="flex-wrap:nowrap">${e.id ? `<button class="btn ghost" data-act="pe-borrar" data-id="${e.id}">Borrar</button>` : ''}<button class="btn pri" style="flex:1" data-act="pe-guardar">Guardar</button></div>`);
   vistaPrevia();
 }
 function leerPaquete() {
@@ -233,7 +233,7 @@ function actCatalogo(a, b, id) {
       e.rows.push({n: x.n, u: x.u, c: 0, precio: x.precio || 0, tipo: x.tipo});
       pintarPaquete(); document.getElementById('rc-' + (e.rows.length - 1))?.focus(); return true;
     }
-    case 'pe-borrar': ask('Quitar del catálogo', 'Deja de aparecer al cotizar. Los pedidos que ya lo tienen no cambian.', 'Quitar', () => Store.borrarPaquete(id).then(() => { toast('Quitado del catálogo'); pqEd = null; closeSheet(); }).catch(err => toast(err.message))); return true;
+    case 'pe-borrar': ask('Borrar del catálogo', 'Deja de aparecer al cotizar. Los pedidos que ya lo tienen no cambian.', 'Borrar', () => Store.borrarPaquete(id).then(() => { toast('Borrado del catálogo'); pqEd = null; closeSheet(); }).catch(err => toast(err.message))); return true;
     case 'pe-guardar': guardarPaqueteEd(b); return true;
     default: return false;
   }

@@ -125,6 +125,9 @@ const Store = {
       return r;
     });
   },
+  borrarItem(id) {
+    return this.trabajo(async () => { await api('DELETE', `/articulos/${id}`); this.data.items = this.data.items.filter(x => String(x.id) !== String(id)); });
+  },
   borrarPaquete(id) {
     return this.trabajo(async () => { await api('DELETE', `/paquetes/${id}`); this.data.paquetes = this.data.paquetes.filter(x => String(x.id) !== String(id)); });
   },

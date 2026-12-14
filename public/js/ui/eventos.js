@@ -55,6 +55,10 @@ document.addEventListener('click', async e => {
       catch (e) { b.disabled = false; $('#fErr').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; }
       break; }
     case 'convertir': { draft = JSON.parse(JSON.stringify(Store.pedido(id))); draft._conv = true; prepDraft(draft); draft._ant = 0; formPedido(); break; }
+    case 'item-borrar': { const it = Store.item(id);
+      ask('Borrar pieza', `${esc(it.nombre)} se quita del inventario. Los pedidos que ya la tienen no cambian.`, 'Borrar', () => Store.borrarItem(id).then(() => { toast('Pieza borrada'); itEd = null; closeSheet(); }).catch(e => toast(e.message))); break; }
+    case 'borrar-ped': { const p = Store.pedido(id);
+      ask('Borrar pedido', `El pedido ${esc(p.folio)} de ${esc(p.cliente.nombre)} se borra para siempre, con sus pagos. Esto no se puede deshacer.`, 'Borrar', () => Store.borrarPedido(id).then(() => { toast('Pedido borrado'); closeSheet(); }).catch(e => toast(e.message))); break; }
     case 'borrar-cot': ask('Borrar cotización', 'La cotización se elimina de la lista.', 'Borrar', () => Store.borrarPedido(id).then(() => { toast('Cotización borrada'); closeSheet(); }).catch(e => toast(e.message))); break;
     case 'danos': verDanos(id); break;
     case 'd-mas': case 'd-menos': { const el = document.getElementById('d-' + b.dataset.i); el.value = Math.min(Number(el.dataset.max), Math.max(0, (parseInt(el.value, 10) || 0) + (a === 'd-mas' ? 1 : -1))); sumDanos(); break; }

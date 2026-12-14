@@ -279,8 +279,7 @@ async function guardarDanos(negocioId, id, danos) {
 
 async function borrar(negocioId, id) {
   return transaccion(async db => {
-    const p = await fila(db, negocioId, id);
-    if (p.tipo !== 'cotizacion') throw new HttpError(400, 'Solo se pueden borrar cotizaciones. Un pedido se cancela.');
+    await fila(db, negocioId, id);
     await db.query('delete from pedidos where id = $1', [id]);
   });
 }

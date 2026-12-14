@@ -62,6 +62,7 @@ function verPedido(id) {
       <button class="btn ghost" data-act="editar" data-id="${p.id}">Editar pedido</button>
       ${i > 0 ? `<button class="btn ghost" data-act="regresar" data-id="${p.id}">Regresar un paso</button>` : p.estado !== 'Cancelado' ? `<button class="btn bad" data-act="cancelar" data-id="${p.id}">Cancelar pedido</button>` : '<span></span>'}
     </div>
+    <button class="btn ghost full" style="margin-top:8px;color:var(--bad)" data-act="borrar-ped" data-id="${p.id}">Borrar pedido</button>
     ${p.pagos.length ? `<h3 class="sec">Pagos</h3><table>${p.pagos.map(x => `<tr><td>${esc(x.n)}</td><td>${fmtD(x.f)}</td><td class="n">${money(x.m)}</td></tr>`).join('')}</table>` : ''}
     <h3 class="sec">Historial</h3>
     ${p.hist.map(h => `<div class="row" style="margin-bottom:6px"><span class="dot" style="background:${COLOR[h.e]}"></span><span>${esc(estadoTxt(h.e))}</span><span class="sub">${fmtD(h.f)}</span></div>`).join('')}

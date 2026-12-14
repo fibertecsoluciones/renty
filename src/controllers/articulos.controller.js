@@ -19,6 +19,10 @@ async function actualizar(req, res) {
 }
 
 async function borrar(req, res) {
+  const id = validar.entero(req.params.id);
+  // Si un paquete la usa, primero hay que quitarla del paquete
+  const enPaq = await query('select p.nombre from paquete_articulos pa join paquetes p on p.id = pa.paquete_id where p.negocio_id = $1 and p.activo and pa.articulo_id = $2 limit 1', [req.negocioId, id]);
+  if (enPaq.rows.length) throw new HttpError(400, `Esta pieza va en el paquete "${enPaq.rows[0].nombre}". Quítala de ese paquete o borra el paquete primero.`);
   if (!await Articulo.desactivar(req.negocioId, validar.entero(req.params.id))) throw new HttpError(404, 'Artículo no encontrado');
   res.status(204).end();
 }
