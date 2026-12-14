@@ -26,7 +26,6 @@ function vHoy() {
   <div class="cols"><div>
   <h2>Lo que toca hoy</h2>
   ${tareas.length ? tareas.map(p => cardPedido(p, 'auto')).join('') : `<div class="empty"><b>Todo al día</b>No hay entregas ni recolecciones pendientes. Cuando apartes un pedido para hoy, aparecerá aquí con su botón.<button class="btn acc" data-act="nuevo">Apartar un pedido</button></div>`}
-  ${cargaHtml()}
   </div><div>
   <details class="fold" ${semOpen ? 'open' : ''} id="semFold"><summary><span><b>¿Qué tengo libre?</b><small>${orden[0] && orden[0].f < 0.2 ? `Ojo con ${esc(orden[0].it.nombre.toLowerCase())}: quedan ${Math.max(0, libT[orden[0].it.id])} el ${fmtD(semDia)}` : `Hay suficiente mobiliario el ${fmtD(semDia)}`}</small></span></summary>
   <div class="panel">

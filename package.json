@@ -1,6 +1,6 @@
 {
   "name": "renty",
-  "version": "0.9.8",
+  "version": "0.9.7",
   "private": true,
   "description": "Renty: sistema para negocios de renta de mesas, sillas y mobiliario para eventos",
   "main": "server.js",
