@@ -170,3 +170,4 @@ details.fold>.panel,details.fold>div{margin:0 8px 8px}
 .ct-ley{font-style:italic;text-align:center;font-size:10.5px;margin:4px 0 8px}
 .ct-c{font-size:10.5px;padding-left:16px}.ct-gr{text-align:center;letter-spacing:.15em;font-size:10.5px;margin-top:16px;color:#444;border-top:2px solid var(--ct);padding-top:6px}
 .nota.ct .fir small{color:#666}
+.elige{margin:0 0 8px}.elige>small{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:2px 0 4px}.chip small{opacity:.6;font-size:11px}

@@ -173,10 +173,10 @@ function detalleFijo(x, pq, lib) {
   for (const c of pq.piezas) {
     const sel = (c.elegible && x.elige?.[c.item]) || c.item, it = Store.item(sel); if (!it) continue;
     const n = cantPieza(x, c), L = Math.max(0, lib[sel]), paso = n >= 50 ? 10 : 1;
-    const opciones = c.elegible ? Store.items.filter(o => o.cat === Store.item(c.item)?.cat) : [];
+    const opciones = c.elegible ? opcionesPieza(c.item) : [], base = Store.item(c.item);
     h += `<div class="ex"><div><span>${esc(it.nombre)}</span><small class="${n > L ? 'bad' : ''}">${L} libres</small></div>
       <div class="mini"><button data-act="f-aj" data-p="${x.paquete}" data-c="${c.item}" data-d="-1" data-s="${paso}" aria-label="Menos">−</button><b>${n}</b><button data-act="f-aj" data-p="${x.paquete}" data-c="${c.item}" data-d="1" data-s="${paso}" aria-label="Más">+</button></div></div>`;
-    if (opciones.length > 1) h += `<div class="chips wrap" style="margin:2px 0 8px">${opciones.map(o => `<button class="chip sm ${sel === o.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${o.id}">${esc(o.color || o.nombre)}${o.modelo && o.color ? ` <small>${esc(o.modelo)}</small>` : ''}</button>`).join('')}</div>`;
+    if (opciones.length > 1) h += `<div class="elige"><small>${esc(preguntaPieza(c.item))}</small><div class="chips wrap">${opciones.map(o => { const Lo = Math.max(0, lib[o.id]); return `<button class="chip sm ${sel === o.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${o.id}" ${Lo === 0 && sel !== o.id ? 'disabled' : ''}>${esc(etiquetaOpcion(o, base))} <small>${Lo}</small></button>`; }).join('')}</div></div>`;
   }
   for (const e of extrasDe(x)) h += `<div class="ex"><div><span>${esc(e.n)}</span><small>${e.tipo === 'comida' ? 'Menú' : e.cant > e.base && e.precio ? `${num(e.cant - e.base)} de más, ${money(e.precio)} c/u` : 'Incluido'}</small></div>
       <div class="mini"><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="-1" aria-label="Menos ${esc(e.n)}">−</button><b>${num(e.cant)} <small>${esc(medida(e.cant, e.u))}</small></b><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="1" aria-label="Más ${esc(e.n)}">+</button></div></div>`;
@@ -192,9 +192,9 @@ function detalleBloque(x, lib) {
   if (pq.opciones.length) h += `<label>¿Cuál prefiere?</label><div class="chips wrap">${pq.opciones.map(o => `<button class="chip ${x.opcion === o ? 'on' : ''}" data-act="f-op" data-p="${x.paquete}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   for (const c of pq.piezas.filter(c => c.elegible)) {
     const base = Store.item(c.item); if (!base) continue;
-    const opciones = Store.items.filter(it => it.cat === base.cat), sel = x.elige?.[c.item] || c.item;
+    const opciones = opcionesPieza(c.item), sel = x.elige?.[c.item] || c.item;
     if (opciones.length < 2) continue;
-    h += `<label>${esc(base.cat)}: ¿cuál y de qué color?</label><div class="chips wrap">${opciones.map(it => { const L = Math.max(0, lib[it.id]); return `<button class="chip ${sel === it.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${it.id}" ${L === 0 && sel !== it.id ? 'disabled' : ''}>${esc(it.nombre)} <small>${L} libres</small></button>`; }).join('')}</div>`;
+    h += `<label>${esc(preguntaPieza(c.item))}</label><div class="chips wrap">${opciones.map(it => { const L = Math.max(0, lib[it.id]); return `<button class="chip ${sel === it.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${it.id}" ${L === 0 && sel !== it.id ? 'disabled' : ''}>${esc(it.nombre)} <small>${L} libres</small></button>`; }).join('')}</div>`;
   }
   const ex = extrasDe(x);
   if (ex.length && x.cant > 0) h += `<label>Incluye para ${x.cant} ${esc(x.cant === 1 ? x.unidad : plural(x.unidad))}</label><div class="exl">${ex.map(e => `<div class="ex"><div><span>${esc(e.n)}</span><small>${e.cant === e.base ? 'Calculado' : `Calculado ${num(e.base)}`}${e.precio > 0 ? ` · cada uno de más ${money(e.precio)}` : ''}</small></div>

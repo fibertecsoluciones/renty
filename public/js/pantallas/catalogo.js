@@ -65,7 +65,7 @@ function formItem(id) {
 // Se guarda por unidad (por persona), pero el dueño lo ve y lo escribe "para 100 personas"
 const baseDe = u => (u === 'persona' && pqEd?._servicio ? 100 : 1);
 const ejemploDe = u => (u === 'persona' ? 100 : 10);
-const eligeSolo = it => /silla|moño/i.test(it?.cat || '');   // silla y moño: el color se escoge al cotizar
+const eligeSolo = it => /silla|mantel|moño/i.test(it?.cat || '');   // tipo de silla y color de mantel y moño se escogen al cotizar
 function abrirPaquete(id, servicio) {
   const pq = id ? Store.paquete(id) : null;
   const e = pq ? JSON.parse(JSON.stringify(pq)) : {id: '', nombre: '', cat: servicio ? 'Servicios' : 'Paquetes', unidad: servicio ? 'servicio' : 'persona', precio: 0, desc: '', opciones: [], incluye: [], piezas: [], extras: []};
@@ -83,7 +83,7 @@ function pintarPaquete() {
   const fila = (r, k) => {
     const it = r.item ? Store.item(r.item) : null, v = Math.round(r.c * N * 100) / 100;
     const nombre = it ? `<b>${esc(it.nombre)}</b>` : (r.tipo === 'comida' || r.tipo === 'otro') ? `<input id="rn-${k}" value="${esc(r.n)}" placeholder="${r.tipo === 'comida' ? 'Platillo, ej. Barbacoa de res' : '¿Qué? Ej. Servilletas'}">` : `<b>${esc(r.n)}</b>`;
-    return `<div class="lr"><div class="ln">${nombre}<small>${it ? (eligeSolo(it) ? 'De bodega · el color se escoge al cotizar' : 'De bodega') : esc(r.u)}</small></div>
+    return `<div class="lr"><div class="ln">${nombre}<small>${it ? (eligeSolo(it) ? (esSilla(it) ? 'De bodega · el tipo de silla se escoge al cotizar' : 'De bodega · el color se escoge al cotizar') : 'De bodega') : esc(r.u)}</small></div>
       <div class="step"><button data-act="pe-menos" data-k="${k}" aria-label="Menos">−</button><input id="rc-${k}" type="number" inputmode="decimal" min="0" step="any" value="${v || ''}" placeholder="0" aria-label="Cantidad"><button data-act="pe-mas" data-k="${k}" aria-label="Más">+</button></div>
       <button class="icon-btn sm" data-act="pe-quitar" data-k="${k}" aria-label="Quitar">✕</button></div>`;
   };

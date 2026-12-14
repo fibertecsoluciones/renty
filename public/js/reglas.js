@@ -65,6 +65,18 @@ function insumosDe(p) {
   }
   return [...m.values()];
 }
+// Al cotizar: tipo de silla, o color de mantel y moño (misma categoría y mismo modelo). Las mesas no tienen color.
+const esSilla = it => /silla/i.test(it?.cat || '');
+function opcionesPieza(id) {
+  const b = Store.item(id); if (!b) return [];
+  return Store.items.filter(o => o.cat === b.cat && (esSilla(b) || !b.modelo || o.modelo === b.modelo));
+}
+function preguntaPieza(id) {
+  const b = Store.item(id) || {}, t = `${b.cat} ${b.modelo} ${b.nombre}`;
+  if (esSilla(b)) return 'Tipo de silla';
+  return 'Color de ' + (/moño|mono/i.test(t) ? 'moño' : /cubremantel/i.test(t) ? 'cubremantel' : /mantel/i.test(t) ? 'mantel' : (b.modelo || b.cat || '').toLowerCase());
+}
+const etiquetaOpcion = (o, b) => (esSilla(b) ? o.nombre.replace(/^silla\s+/i, '').replace(/^./, c => c.toUpperCase()) : o.color || o.nombre);
 // Cuántas de una pieza lleva un paquete del pedido: la ajustada a mano o la del paquete
 const cantPieza = (x, c) => (x.ajustes?.[c.item] != null ? Number(x.ajustes[c.item]) : Math.ceil(x.cant * c.cant - 1e-9));
 // Todas las piezas que aparta (sueltas + las de cada paquete, con la silla o color que eligió el cliente)

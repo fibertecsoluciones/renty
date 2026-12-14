@@ -34,8 +34,8 @@ async function listar(negocioId, db) {
   const c = db || {query};
   const p = await c.query('select * from paquetes where negocio_id = $1 and activo order by id', [negocioId]);
   const comp = await c.query(
-    // Sillas y moños siempre se pueden cambiar de modelo y color al cotizar
-    `select pa.paquete_id, pa.articulo_id, pa.cantidad, (pa.elegible or a.categoria ~* '(silla|moño|mono)') as elegible
+    // Al cotizar se escoge el tipo de silla y el color de mantel y moño (las mesas no tienen color)
+    `select pa.paquete_id, pa.articulo_id, pa.cantidad, (pa.elegible or a.categoria ~* '(silla|mantel|moño|mono)') as elegible
        from paquete_articulos pa join paquetes p on p.id = pa.paquete_id join articulos a on a.id = pa.articulo_id
       where p.negocio_id = $1 order by pa.articulo_id`,
     [negocioId]
