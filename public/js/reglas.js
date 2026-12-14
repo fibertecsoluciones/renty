@@ -14,10 +14,6 @@ const medida = (n, u) => (n === 1 && /[^s]s$/.test(u) && !/^(kg|lts?)$/i.test(u)
 const MEDIDA = /^(kg|kilos?|l|litros?|lts?)$/i;
 const redondeaExtra = (v, u) => (MEDIDA.test(u) ? Math.ceil(v * 2 - 1e-9) / 2 : Math.ceil(v - 1e-9));
 const num = v => String(Math.round(v * 100) / 100);
-// Frase de una pieza: 1 → "1 por persona", 0.1 → "1 cada 10 personas"
-const frase = (cant, u) => (cant >= 1 ? `${num(cant)} por ${u}` : `1 cada ${Math.round(1 / cant)} ${plural(u)}`);
-// Frase de un extra: {a: 1, b: 25, u: meseros} → "1 mesero cada 25 personas"
-const fraseExtra = (e, u) => (e.u === 'kg' && e.a < 1 && e.b === 1 ? `${Math.round(e.a * 1000)} g por ${u}` : `${num(e.a)} ${medida(e.a, e.u)} ${e.b === 1 ? 'por ' + u : `cada ${num(e.b)} ${plural(u)}`}`);
 
 // Extras de un paquete del pedido; si es un borrador sin extras guardados, se calculan con los invitados
 function extrasDe(x) {

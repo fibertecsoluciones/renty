@@ -148,3 +148,9 @@ details.fold>.panel,details.fold>div{margin:0 8px 8px}
 @media (min-width:900px){.pkg{grid-template-columns:repeat(3,minmax(0,1fr))}.tgs{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .clamp{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .incl{background:var(--pan);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:13.5px;display:grid;gap:4px}.incl span{display:block;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+/* Editor sencillo de paquete */
+.ej{background:var(--pan);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14.5px}
+.lrs{background:var(--card);border-radius:14px;box-shadow:var(--sh);padding:0 12px}
+.lr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.lr:last-child{border-bottom:0}
+.lr .ln b{display:block;font-size:15px}.lr .ln small{color:var(--mut);font-size:12px}.lr .ln input{min-height:40px;padding:8px 10px;font-size:15px;margin-bottom:2px}
+.lr .step button{width:38px;height:40px}.lr .step input{width:58px;min-height:40px}

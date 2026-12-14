@@ -4,14 +4,13 @@
 let catTab = 'inv', catCat = '', pqEd = null;
 const MODELOS = ['Plegable', 'Venecia', 'Crossback', 'Tiffany', 'Redonda', 'Tablón', 'Infantil'];
 const UNIDADES = ['persona', 'mesa', 'tablón', 'mesero', 'servicio'];
-// Extras listos para prender con un toque (el encargado solo ajusta números)
+// Atajos para agregar lo que no es de bodega (el dueño solo pone el número)
 const EXTRAS = [
-  {k: 'Meseros', n: 'Meseros', u: 'meseros', a: 1, b: 25, precio: 450, tipo: 'personal'},
-  {k: 'Refresco', n: 'Refresco', u: 'litros', a: 1, b: 2, precio: 0, tipo: 'bebida'},
-  {k: 'Hielo', n: 'Hielo', u: 'bolsas', a: 1, b: 10, precio: 0, tipo: 'bebida'},
-  {k: 'Comida', tipo: 'comida'},
-  {k: 'Montaje', inc: 'Montaje y atención durante el evento'},
-  {k: 'Otro', n: '', u: 'piezas', a: 1, b: 1, precio: 0, tipo: 'otro'}
+  {k: 'Meseros', n: 'Meseros', u: 'meseros', precio: 450, tipo: 'personal'},
+  {k: 'Refresco', n: 'Refresco', u: 'litros', tipo: 'bebida'},
+  {k: 'Hielo', n: 'Hielo', u: 'bolsas', tipo: 'bebida'},
+  {k: 'Comida', n: '', u: 'kg', tipo: 'comida'},
+  {k: 'Otra cosa', n: '', u: 'piezas', tipo: 'otro'}
 ];
 const esServicio = pq => !pq.piezas.length;
 
@@ -62,109 +61,84 @@ function formItem(id) {
     `<button class="btn pri full" data-act="item-guardar" data-id="${esc(it.id)}">Guardar pieza</button>`);
 }
 
-/* ---------- Armar un paquete en 3 pasos ---------- */
-function abrirPaquete(id, servicio, copia) {
+/* ---------- Armar un paquete: como un pedido de ejemplo ---------- */
+// Se guarda por unidad (por persona), pero el dueño lo ve y lo escribe "para 100 personas"
+const baseDe = u => (u === 'persona' ? 100 : 1);
+const ejemploDe = u => (u === 'persona' ? 100 : 10);
+const eligeSolo = it => /silla|moño/i.test(it?.cat || '');   // silla y moño: el color se escoge al cotizar
+function abrirPaquete(id, servicio) {
   const pq = id ? Store.paquete(id) : null;
-  pqEd = pq ? JSON.parse(JSON.stringify(pq)) : {id: '', nombre: '', cat: servicio ? 'Servicios' : 'Paquetes', unidad: servicio ? 'servicio' : 'persona', precio: 0, desc: '', opciones: [], incluye: [], piezas: [], extras: []};
-  if (copia) { pqEd.id = ''; pqEd.nombre += ' (copia)'; }
+  const e = pq ? JSON.parse(JSON.stringify(pq)) : {id: '', nombre: '', cat: servicio ? 'Servicios' : 'Paquetes', unidad: servicio ? 'servicio' : 'persona', precio: 0, desc: '', opciones: [], incluye: [], piezas: [], extras: []};
+  e._servicio = servicio || (pq && !pq.piezas.length && catTab === 'srv');
+  // Renglones: piezas de bodega y extras, con su cantidad por unidad (c)
+  e.rows = [...e.piezas.map(p => ({item: p.item, c: p.cant})), ...e.extras.map(x => ({n: x.n, u: x.u, c: x.a / x.b, precio: x.precio, tipo: x.tipo}))];
+  pqEd = e;
   pintarPaquete();
 }
-const modoFrase = c => (c._otra ? 'otra' : c.cant === 1 ? 'u1' : c.cant === 0.1 ? 'c10' : c.cant === 0.04 ? 'c25' : 'otra');
 function pintarPaquete() {
-  const e = pqEd, u = e.unidad, U = plural(u), persona = u === 'persona';
+  const e = pqEd, u = e.unidad, N = baseDe(u);
+  const usados = new Set(e.rows.filter(r => r.item).map(r => r.item));
   const cats = [...new Set(Store.items.map(i => i.cat))];
-  const usados = new Set(e.piezas.map(c => c.item));
-  const comida = e.extras.filter(x => x.tipo === 'comida');
-  const on = k => (k === 'Comida' ? comida.length > 0 : k === 'Montaje' ? e.incluye.includes(EXTRAS[4].inc) : k === 'Otro' ? e.extras.some(x => x.tipo === 'otro') : e.extras.some(x => x.n === k));
-  const frases = persona ? [['u1', `1 por persona`], ['c10', '1 cada 10'], ['c25', '1 cada 25'], ['otra', 'Otra']] : [['u1', `1 por ${u}`], ['otra', 'Otra']];
-  const extraFila = (x, k) => x.tipo === 'comida' ? '' : `<div class="exr">
-      ${x.tipo === 'otro' ? `<input id="ex-n-${k}" value="${esc(x.n)}" placeholder="¿Qué? Ej. Servilletas" style="margin-bottom:6px">` : `<b>${esc(x.n)}</b>`}
-      <div class="frs"><input id="ex-a-${k}" type="number" inputmode="decimal" min="0" step="any" value="${num(x.a)}" aria-label="Cantidad"><input id="ex-u-${k}" value="${esc(x.u)}" aria-label="Medida" style="width:96px"><span>cada</span><input id="ex-b-${k}" type="number" inputmode="decimal" min="1" step="any" value="${num(x.b)}" aria-label="Cada cuántas"><span>${esc(U)}</span></div>
-      ${x.tipo === 'personal' || x.precio > 0 ? `<div class="frs"><span>Si piden más, cada uno cuesta</span><input id="ex-p-${k}" type="number" inputmode="decimal" min="0" value="${x.precio || 0}" aria-label="Precio de cada uno de más" style="width:96px"></div>` : ''}
-    </div>`;
-  openSheet(e.id ? 'Editar ' + esc(e.nombre) : esServicio(e) && u === 'servicio' ? 'Nuevo servicio' : 'Nuevo paquete', `
-    <div class="secn"><i>1</i><b>Nombre y precio</b></div>
-    <label for="pe-nom">Nombre</label><input id="pe-nom" value="${esc(e.nombre)}" placeholder="Ej. Banquete completo">
+  const fila = (r, k) => {
+    const it = r.item ? Store.item(r.item) : null, v = Math.round(r.c * N * 100) / 100;
+    const nombre = it ? `<b>${esc(it.nombre)}</b>` : (r.tipo === 'comida' || r.tipo === 'otro') ? `<input id="rn-${k}" value="${esc(r.n)}" placeholder="${r.tipo === 'comida' ? 'Platillo, ej. Barbacoa de res' : '¿Qué? Ej. Servilletas'}">` : `<b>${esc(r.n)}</b>`;
+    return `<div class="lr"><div class="ln">${nombre}<small>${it ? (eligeSolo(it) ? 'De bodega · el color se escoge al cotizar' : 'De bodega') : esc(r.u)}</small></div>
+      <div class="step"><button data-act="pe-menos" data-k="${k}" aria-label="Menos">−</button><input id="rc-${k}" type="number" inputmode="decimal" min="0" step="any" value="${v || ''}" placeholder="0" aria-label="Cantidad"><button data-act="pe-mas" data-k="${k}" aria-label="Más">+</button></div>
+      <button class="icon-btn sm" data-act="pe-quitar" data-k="${k}" aria-label="Quitar">✕</button></div>`;
+  };
+  openSheet(e.id ? 'Editar ' + esc(e.nombre) : e._servicio ? 'Nuevo servicio' : 'Nuevo paquete', `
+    <label for="pe-nom">Nombre</label><input id="pe-nom" value="${esc(e.nombre)}" placeholder="${e._servicio ? 'Ej. Mesero independiente' : 'Ej. Banquete de un tiempo'}">
     <label for="pe-pre">Precio</label><div class="frs"><input id="pe-pre" type="number" inputmode="decimal" min="0" value="${e.precio || ''}" placeholder="0" style="width:120px"><span>por</span>
-      ${UNIDADES.map(x => `<button class="chip ${u === x ? 'on' : ''}" data-act="pe-uni" data-u="${x}">${x}</button>`).join('')}</div>
-
-    <div class="secn"><i>2</i><b>¿Qué lleva de tu bodega?</b><small>Se aparta solo al cotizar</small></div>
-    ${e.piezas.map((c, k) => { const it = Store.item(c.item) || {}, m = modoFrase(c), hay = Store.items.filter(x => x.cat === it.cat).length > 1;
-      return `<div class="pzr"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${esc(it.nombre || 'Pieza')}</b><button class="icon-btn sm" data-act="pe-pz-quitar" data-k="${k}" aria-label="Quitar ${esc(it.nombre)}">✕</button></div>
-        <div class="chips wrap">${frases.map(([f, l]) => `<button class="chip sm ${m === f ? 'on' : ''}" data-act="pe-frase" data-k="${k}" data-f="${f}">${l}</button>`).join('')}</div>
-        ${m === 'otra' ? `<div class="frs"><input id="pz-a-${k}" type="number" inputmode="decimal" min="0" step="any" value="${c.cant >= 1 ? num(c.cant) : 1}" aria-label="Cuántas"><span>cada</span><input id="pz-b-${k}" type="number" inputmode="decimal" min="1" step="any" value="${c.cant >= 1 ? 1 : Math.round(1 / c.cant)}" aria-label="Cada cuántas"><span>${esc(U)}</span></div>` : ''}
-        ${hay ? `<label class="tog"><input type="checkbox" data-act="pe-eleg" data-k="${k}" ${c.elegible ? 'checked' : ''}> Al cotizar se escoge modelo y color</label>` : ''}</div>`; }).join('') || `<p class="sub">${u === 'servicio' || u === 'mesero' ? 'Nada. Un servicio no aparta piezas.' : 'Todavía no lleva nada.'}</p>`}
-    <select id="pe-add" aria-label="Agregar pieza de tu bodega"><option value="">+ Agregar pieza de tu bodega…</option>${cats.map(c => `<optgroup label="${esc(c)}">${Store.items.filter(i => i.cat === c && !usados.has(i.id)).map(i => `<option value="${i.id}">${esc(i.nombre)}</option>`).join('')}</optgroup>`).join('')}</select>
-
-    <div class="secn"><i>3</i><b>¿Qué más incluye?</b><small>Prende lo que lleva y ajusta la cantidad</small></div>
-    <div class="tgs">${EXTRAS.map(x => `<button class="tg ${on(x.k) ? 'on' : ''}" data-act="pe-ex" data-k="${x.k}" aria-pressed="${on(x.k)}">${on(x.k) ? '✓ ' : ''}${x.k}</button>`).join('')}</div>
-    ${e.extras.map(extraFila).join('')}
-    ${comida.length ? `<div class="exr"><b>Comida</b><small class="sub" style="display:block">Lo que se sirve y cuánto por ${esc(u)}</small>
-      ${e.extras.map((x, k) => x.tipo !== 'comida' ? '' : `<div class="frs"><input id="ex-n-${k}" value="${esc(x.n)}" placeholder="Platillo, ej. Barbacoa de res" style="flex:1;min-width:140px">${x.u === 'kg' ? `<input id="ex-g-${k}" type="number" inputmode="numeric" min="0" value="${Math.round(x.a / x.b * 1000)}" aria-label="Gramos" style="width:84px"><span>g</span>` : `<input id="ex-a-${k}" type="number" inputmode="decimal" min="0" step="any" value="${num(x.a / x.b)}" style="width:84px"><span>${esc(x.u)}</span>`}<button class="icon-btn sm" data-act="pe-ex-quitar" data-k="${k}" aria-label="Quitar platillo">✕</button></div>`).join('')}
-      <button class="btn ghost" data-act="pe-platillo" style="margin-top:8px">+ Agregar platillo</button></div>` : ''}
-
-    <div class="prev" id="pe-prev"></div>
-    <details class="hrs"><summary>Más opciones <span>Categoría, frase y opciones a elegir</span></summary>
-      <label for="pe-cat">Categoría</label><input id="pe-cat" list="pcatList" value="${esc(e.cat)}"><datalist id="pcatList">${[...new Set(Store.paquetes.map(x => x.cat))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-      <label for="pe-des">Frase corta para la nota</label><input id="pe-des" value="${esc(e.desc || '')}" placeholder="Ej. Tú disfruta tu evento, nosotros nos encargamos del resto">
-      <label for="pe-op">El cliente elige una (una por renglón, opcional)</label><textarea id="pe-op" rows="2" style="min-height:70px">${esc(e.opciones.join('\n'))}</textarea></details>`,
-    `<div class="row" style="flex-wrap:nowrap">${e.id ? `<button class="btn ghost" data-act="pe-copiar">Copiar</button><button class="btn ghost" data-act="pe-borrar" data-id="${e.id}">Quitar</button>` : ''}<button class="btn pri" style="flex:1" data-act="pe-guardar">Guardar</button></div>`);
+      ${(e._servicio ? ['persona', 'mesero', 'servicio', 'hora'] : ['persona', 'mesa', 'tablón']).map(x => `<button class="chip sm ${u === x ? 'on' : ''}" data-act="pe-uni" data-u="${x}">${x}</button>`).join('')}</div>
+    <div class="ej" id="pe-ej"></div>
+    ${e._servicio ? '' : `
+    <h3 class="sec" style="margin-top:22px">Para ${N} ${esc(N === 1 ? u : plural(u))}, ¿qué llevas?</h3>
+    <div class="lrs">${e.rows.map(fila).join('') || '<p class="sub" style="padding:8px 0">Agrega lo que lleva este paquete.</p>'}</div>
+    <select id="pe-add" aria-label="Agregar de tu bodega" style="margin-top:10px"><option value="">+ Agregar de mi bodega…</option>${cats.map(c => `<optgroup label="${esc(c)}">${Store.items.filter(i => i.cat === c && !usados.has(i.id)).map(i => `<option value="${i.id}">${esc(i.nombre)}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div class="chips wrap" style="margin-top:8px">${EXTRAS.map(x => `<button class="chip sm" data-act="pe-extra" data-k="${x.k}">+ ${x.k}</button>`).join('')}</div>
+    <p class="sub" style="margin-top:12px">Renty saca la cuenta solo: si cotizas ${u === 'persona' ? '50 personas, aparta la mitad' : '3 ' + esc(plural(u)) + ', aparta el triple'}.</p>`}`,
+    `<div class="row" style="flex-wrap:nowrap">${e.id ? `<button class="btn ghost" data-act="pe-borrar" data-id="${e.id}">Quitar</button>` : ''}<button class="btn pri" style="flex:1" data-act="pe-guardar">Guardar</button></div>`);
   vistaPrevia();
 }
-// Lee lo que el encargado escribió sin volver a pintar
 function leerPaquete() {
   const e = pqEd, v = id => document.getElementById(id)?.value;
   if (v('pe-nom') == null) return;
   e.nombre = v('pe-nom').trim(); e.precio = Math.max(0, Number(v('pe-pre')) || 0);
-  e.cat = (v('pe-cat') || '').trim() || e.cat; e.desc = (v('pe-des') || '').trim();
-  e.opciones = (v('pe-op') || '').split('\n').map(x => x.trim()).filter(Boolean);
-  e.piezas.forEach((c, k) => { if (v('pz-a-' + k) != null) { const a = Number(v('pz-a-' + k)) || 0, b = Number(v('pz-b-' + k)) || 1; c.cant = Math.round(a / b * 10000) / 10000; } });
-  e.extras.forEach((x, k) => {
-    if (v('ex-n-' + k) != null) x.n = v('ex-n-' + k).trim();
-    if (v('ex-g-' + k) != null) { x.a = (Number(v('ex-g-' + k)) || 0) / 1000; x.b = 1; }
-    if (v('ex-a-' + k) != null) x.a = Number(v('ex-a-' + k)) || 0;
-    if (v('ex-b-' + k) != null) x.b = Number(v('ex-b-' + k)) || 1;
-    if (v('ex-u-' + k) != null) x.u = v('ex-u-' + k).trim();
-    if (v('ex-p-' + k) != null) x.precio = Math.max(0, Number(v('ex-p-' + k)) || 0);
+  const N = baseDe(e.unidad);
+  e.rows.forEach((r, k) => {
+    if (v('rc-' + k) != null) r.c = Math.max(0, Number(v('rc-' + k)) || 0) / N;
+    if (v('rn-' + k) != null) r.n = v('rn-' + k).trim();
   });
 }
-// "Ejemplo para 100 personas": lo que apartaría y lo que cobraría
+// "Ejemplo: 100 personas × $260 = $26,000"
 function vistaPrevia() {
-  const e = pqEd, el = document.getElementById('pe-prev'); if (!el) return;
-  const N = e.unidad === 'persona' ? 100 : 10;
-  const pz = e.piezas.map(c => `${Math.ceil(N * c.cant - 1e-9)} ${Store.item(c.item)?.nombre || ''}`);
-  const ex = e.extras.filter(x => x.n && x.a > 0).map(x => { const c = redondeaExtra(N * x.a / x.b, x.u); return `${num(c)} ${medida(c, x.u)} de ${x.n.toLowerCase()}`.replace(/^(\d+) meseros? de meseros$/, (m, n) => `${n} mesero${n === '1' ? '' : 's'}`); });
-  el.innerHTML = `<b>Así queda para ${N} ${esc(plural(e.unidad))}</b>${pz.length ? `<div><span>Se aparta</span>${esc(pz.join(', '))}</div>` : ''}${ex.length ? `<div><span>Incluye</span>${esc(ex.join(', '))}</div>` : ''}<div class="big"><span>Cobras</span>${money(N * e.precio)}</div>`;
+  const e = pqEd, el = document.getElementById('pe-ej'); if (!el) return;
+  const n = ejemploDe(e.unidad);
+  el.innerHTML = e.precio ? `Ejemplo: si son <b>${n} ${esc(plural(e.unidad))}</b>, cobras ${n} × ${money(e.precio)} = <b>${money(n * e.precio)}</b>` : `Escribe cuánto cobras por cada ${esc(e.unidad)}.`;
 }
 function actCatalogo(a, b, id) {
   const k = Number(b.dataset.k);
   switch (a) {
     case 'cat-tab': catTab = b.dataset.t; render(); return true;
     case 'cat-cat': catCat = b.dataset.c; render(); return true;
-    case 'pe-abrir': abrirPaquete(id); return true;
+    case 'pe-abrir': abrirPaquete(id, catTab === 'srv'); return true;
     case 'pe-nuevo': abrirPaquete('', false); return true;
     case 'pe-nuevo-srv': abrirPaquete('', true); return true;
   }
   if (!pqEd || !a.startsWith('pe-')) return false;
   leerPaquete();
-  const e = pqEd;
+  const e = pqEd, N = baseDe(e.unidad);
   switch (a) {
     case 'pe-uni': e.unidad = b.dataset.u; break;
-    case 'pe-pz-quitar': e.piezas.splice(k, 1); break;
-    case 'pe-frase': { const c = e.piezas[k], f = b.dataset.f; c._otra = f === 'otra'; if (f !== 'otra') c.cant = {u1: 1, c10: 0.1, c25: 0.04}[f]; break; }
-    case 'pe-eleg': e.piezas[k].elegible = b.checked; return true;
-    case 'pe-ex': {
+    case 'pe-mas': case 'pe-menos': { const r = e.rows[k], v = Math.round(r.c * N * 100) / 100; r.c = Math.max(0, v + (a === 'pe-mas' ? 1 : -1)) / N; const el = document.getElementById('rc-' + k); if (el) el.value = Math.round(r.c * N * 100) / 100 || ''; return true; }
+    case 'pe-quitar': e.rows.splice(k, 1); break;
+    case 'pe-extra': {
       const x = EXTRAS.find(y => y.k === b.dataset.k);
-      if (x.k === 'Montaje') e.incluye = e.incluye.includes(x.inc) ? e.incluye.filter(y => y !== x.inc) : [...e.incluye, x.inc];
-      else if (x.k === 'Comida') e.extras = e.extras.some(y => y.tipo === 'comida') ? e.extras.filter(y => y.tipo !== 'comida') : [...e.extras, {n: '', u: 'kg', a: 0.25, b: 1, precio: 0, tipo: 'comida'}];
-      else if (x.k === 'Otro') e.extras.push({n: x.n, u: x.u, a: x.a, b: x.b, precio: 0, tipo: 'otro'});
-      else e.extras = e.extras.some(y => y.n === x.n) ? e.extras.filter(y => y.n !== x.n) : [...e.extras, {n: x.n, u: x.u, a: x.a, b: x.b, precio: x.precio, tipo: x.tipo}];
-      break;
+      if (x.n && e.rows.some(r => r.n === x.n)) { toast(`${x.n} ya está en la lista`); return true; }
+      e.rows.push({n: x.n, u: x.u, c: 0, precio: x.precio || 0, tipo: x.tipo});
+      pintarPaquete(); document.getElementById('rc-' + (e.rows.length - 1))?.focus(); return true;
     }
-    case 'pe-platillo': e.extras.push({n: '', u: 'kg', a: 0.15, b: 1, precio: 0, tipo: 'comida'}); break;
-    case 'pe-ex-quitar': e.extras.splice(k, 1); break;
-    case 'pe-copiar': e.id = ''; e.nombre += ' (copia)'; toast('Copia lista: cámbiale lo que quieras y guarda'); break;
-    case 'pe-borrar': ask('Quitar paquete', 'Deja de aparecer al cotizar. Los pedidos que ya lo tienen no cambian.', 'Quitar', () => Store.borrarPaquete(id).then(() => { toast('Quitado del catálogo'); pqEd = null; closeSheet(); }).catch(err => toast(err.message))); return true;
+    case 'pe-borrar': ask('Quitar del catálogo', 'Deja de aparecer al cotizar. Los pedidos que ya lo tienen no cambian.', 'Quitar', () => Store.borrarPaquete(id).then(() => { toast('Quitado del catálogo'); pqEd = null; closeSheet(); }).catch(err => toast(err.message))); return true;
     case 'pe-guardar': guardarPaqueteEd(b); return true;
     default: return false;
   }
@@ -172,24 +146,24 @@ function actCatalogo(a, b, id) {
   return true;
 }
 async function guardarPaqueteEd(btn) {
-  const e = pqEd;
+  const e = pqEd, N = baseDe(e.unidad);
   if (!e.nombre) { toast('Escribe el nombre'); document.getElementById('pe-nom')?.focus(); return; }
   if (!e.precio) { toast('Escribe el precio'); document.getElementById('pe-pre')?.focus(); return; }
-  const extras = e.extras.filter(x => x.n && x.a > 0).map(x => ({n: x.n, u: x.u, a: x.a, b: x.b, precio: x.precio || 0, tipo: x.tipo}));
-  const piezas = e.piezas.filter(c => c.cant > 0).map(c => ({item: c.item, cant: c.cant, elegible: !!c.elegible}));
+  const piezas = e.rows.filter(r => r.item && r.c > 0).map(r => ({item: r.item, cant: Math.round(r.c * 10000) / 10000, elegible: eligeSolo(Store.item(r.item))}));
+  const extras = e.rows.filter(r => !r.item && r.n && r.c > 0).map(r => ({n: r.n, u: r.u, a: Math.round(r.c * N * 100) / 100, b: N, precio: r.precio || 0, tipo: r.tipo || 'otro'}));
   const cat = e.cat === 'Paquetes' || e.cat === 'Servicios' ? (piezas.length ? 'Paquetes' : 'Servicios') : e.cat;
   btn.disabled = true;
   try {
     await Store.savePaquete({id: e.id || null, nombre: e.nombre, cat, unidad: e.unidad, precio: e.precio, desc: e.desc, opciones: e.opciones, incluye: e.incluye, extras, piezas});
-    toast(piezas.length ? 'Paquete guardado' : 'Servicio guardado'); pqEd = null; closeSheet();
+    toast(e._servicio ? 'Servicio guardado' : 'Paquete guardado'); pqEd = null; closeSheet();
   } catch (err) { btn.disabled = false; toast(err.message); }
 }
-// Escribir números actualiza la vista previa; elegir una pieza la agrega
-$('#sheetBox').addEventListener('input', ev => { if (pqEd && /^(pe-|pz-|ex-)/.test(ev.target.id || '')) { leerPaquete(); vistaPrevia(); } });
+// Escribir el precio actualiza el ejemplo; elegir algo de bodega lo agrega a la lista
+$('#sheetBox').addEventListener('input', ev => { if (pqEd && /^(pe-|rc-|rn-)/.test(ev.target.id || '')) { leerPaquete(); vistaPrevia(); } });
 $('#sheetBox').addEventListener('change', ev => {
   if (!pqEd || ev.target.id !== 'pe-add' || !ev.target.value) return;
   leerPaquete();
-  const it = Store.item(ev.target.value), otras = Store.items.filter(x => x.cat === it.cat).length > 1;
-  pqEd.piezas.push({item: it.id, cant: pqEd.unidad === 'persona' && /mesa|mantel/i.test(it.cat) ? 0.1 : 1, elegible: otras && /silla|moño/i.test(it.cat)});
+  const it = Store.item(ev.target.value), N = baseDe(pqEd.unidad);
+  pqEd.rows.push({item: it.id, c: (pqEd.unidad !== 'persona' ? 1 : /silla|loza|cristal|moño|funda/i.test(it.cat + it.nombre) ? N : /mesa|mantel/i.test(it.cat) ? 10 : 1) / N});
   pintarPaquete();
 });
