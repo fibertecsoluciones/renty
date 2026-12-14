@@ -29,10 +29,10 @@ document.addEventListener('click', async e => {
     case 'item': formItem(id); break;
     case 'item-nuevo': formItem(''); break;
     case 'item-guardar': {
-      const nom = $('#iNom').value.trim(), stock = Math.max(0, parseInt($('#iStock').value, 10) || 0), precio = Math.max(0, Number($('#iPre').value) || 0);
-      if (!nom) { toast('Escribe el nombre del artículo'); break; }
+      const it = datosItem();
+      if (!it.nombre) { toast('Escribe el nombre'); break; }
       b.disabled = true;
-      try { await Store.saveItem({id: id || null, nombre: nom, cat: $('#iCat').value.trim() || 'Otros', modelo: $('#iMod').value.trim(), color: $('#iCol').value.trim(), stock, precio, repo: Math.max(0, Number($('#iRepo').value) || 0)}); toast('Artículo guardado'); closeSheet(); }
+      try { await Store.saveItem(it); toast(`${it.nombre} · ${it.stock} guardado`); itEd = null; closeSheet(); }
       catch (e) { b.disabled = false; toast(e.message); }
       break;
     }
@@ -41,22 +41,20 @@ document.addEventListener('click', async e => {
     case 'ped-guardar': guardarPedido(); break;
     case 'editar': editarPedido(id); break;
     case 'avanzar': { const p = Store.pedido(id), sig = ESTADOS[ESTADOS.indexOf(p.estado) + 1];
-      cambiar(id, x => { x.estado = sig; x.hist.push({e: sig, f: today()}); }, `${p.cliente.nombre}: ${sig.toLowerCase()}`); break; }
+      cambiar(id, x => { x.estado = sig; x.hist.push({e: sig, f: today()}); }, `${p.cliente.nombre}: ${estadoTxt(sig).toLowerCase()}`); break; }
     case 'liquidar': { const p = Store.pedido(id), s = totales(p).saldo;
       cambiar(id, x => { x.pagos.push({m: s, f: today(), n: 'Liquidación'}); x.estado = 'Liquidado'; x.hist.push({e: 'Liquidado', f: today()}); }, `Cobrado ${money(s)}. Pedido liquidado`); break; }
     case 'deshacer': { const f = undoFn; undoFn = null; $('#toast').classList.remove('on'); f && f(); break; }
-    case 'paso': irPaso(Number(b.dataset.n)); break;
-    case 'paso-sig': irPaso(draft._step + 1); break;
     case 'f-dia': { readForm(); const dias = diasRenta(draft); draft.ent.d = b.dataset.d; draft.rec.d = addDays(draft.ent.d, dias); formPedido(); break; }
     case 'f-dias': readForm(); draft.rec.d = addDays(draft.ent.d, Number(b.dataset.n)); formPedido(); break;
     case 'f-ev': readForm(); draft.evento = b.dataset.e; document.querySelectorAll('[data-act=f-ev]').forEach(c => c.classList.toggle('on', c === b)); break;
     case 'f-ant': readForm(); draft._ant = Number(b.dataset.v); $('#fAn').value = draft._ant; document.querySelectorAll('[data-act=f-ant]').forEach(c => c.classList.toggle('on', c === b)); syncForm(false); break;
     case 'cotizar': {
       readForm(); b.disabled = true;
-      try { const c = await Store.crearPedido({...draft, estado: 'Cotización', _ant: 0}); draft = null; verPedido(c.id); exito('Cotización lista', 'No se apartó nada del inventario. Mándala por WhatsApp y, si el cliente acepta, la conviertes en pedido con un toque.', c); }
+      try { const c = await Store.crearPedido({...draft, estado: 'Cotización', _ant: 0}); draft = null; verPedido(c.id); exito('Cotización lista', 'Mándala por WhatsApp. Si el cliente acepta, toca Apartar y queda reservado.', c); }
       catch (e) { b.disabled = false; $('#fErr').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; }
       break; }
-    case 'convertir': { draft = JSON.parse(JSON.stringify(Store.pedido(id))); draft._conv = true; prepDraft(draft); draft._ant = 0; draft._step = draft.cliente.nombre && draft.cliente.tel.length >= 10 ? 3 : 2; formPedido(); break; }
+    case 'convertir': { draft = JSON.parse(JSON.stringify(Store.pedido(id))); draft._conv = true; prepDraft(draft); draft._ant = 0; formPedido(); break; }
     case 'borrar-cot': ask('Borrar cotización', 'La cotización se elimina de la lista.', 'Borrar', () => Store.borrarPedido(id).then(() => { toast('Cotización borrada'); closeSheet(); }).catch(e => toast(e.message))); break;
     case 'danos': verDanos(id); break;
     case 'd-mas': case 'd-menos': { const el = document.getElementById('d-' + b.dataset.i); el.value = Math.min(Number(el.dataset.max), Math.max(0, (parseInt(el.value, 10) || 0) + (a === 'd-mas' ? 1 : -1))); sumDanos(); break; }
@@ -69,7 +67,7 @@ document.addEventListener('click', async e => {
       ask('Registrar abono', `Saldo actual ${money(s)}.`, 'Guardar abono', () => { const m = Math.min(s, Math.max(0, Number($('#mAbono').value) || 0)); if (!m) return; p.pagos.push({m, f: today(), n: 'Abono'}); Store.savePedido(p); toast(`Abono de ${money(m)} registrado`); verPedido(id); },
         `<input id="mAbono" type="number" inputmode="decimal" min="0" value="${s}" aria-label="Monto del abono" style="margin-bottom:6px">`); break; }
     case 'regresar': { const p = Store.pedido(id); const prev = ESTADOS[ESTADOS.indexOf(p.estado) - 1];
-      ask('Regresar estado', `El pedido vuelve a "${prev}". Úsalo si marcaste un paso por error.`, 'Regresar', () => { setEstado(p, prev); verPedido(id); }); break; }
+      ask('Regresar estado', `El pedido vuelve a "${estadoTxt(prev)}". Úsalo si marcaste un paso por error.`, 'Regresar', () => { setEstado(p, prev); verPedido(id); }); break; }
     case 'cancelar': { const p = Store.pedido(id);
       ask('Cancelar pedido', `El pedido ${esc(p.folio)} deja de apartar mobiliario. Puedes reactivarlo después.`, 'Cancelar pedido', () => { setEstado(p, 'Cancelado'); toast('Pedido cancelado'); verPedido(id); }); break; }
     case 'reactivar': { const p = Store.pedido(id); setEstado(p, 'Apartado'); verPedido(id); break; }
@@ -109,6 +107,8 @@ $('#btnAjustes').addEventListener('click', verAjustes);
 $('#btnBuscar').addEventListener('click', () => { busca = ''; go('pedidos'); const el = $('#busca'); if (el) el.focus(); });
 $('#sheetBox').addEventListener('input', e => { if (e.target.id && e.target.id.startsWith('d-')) sumDanos(); });
 $('#sheetBox').addEventListener('input', onFormInput);
+$('#sheetBox').addEventListener('input', onItemInput);
+view.addEventListener('input', e => { if (e.target.id === 'cBus') filtrarInv(e.target.value); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card[role=button]')) { e.preventDefault(); e.target.click(); } });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['hoy', 'pedidos', 'agenda', 'catalogo'].includes(h) && h !== tab) { tab = h; render(); } });

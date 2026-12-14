@@ -19,8 +19,10 @@ const num = v => String(Math.round(v * 100) / 100);
 function extrasDe(x) {
   const pq = Store.paquete(x.paquete);
   if (!pq) return x.extras || [];
+  // Paquete fijo: los extras siguen a las personas (sillas) de este pedido
+  const sp = pq.unidad === 'paquete' && sillaDe(pq), f = sp ? personasDe(x, pq) / sp.cant : x.cant;
   return pq.extras.map(e => {
-    const base = redondeaExtra(x.cant * e.a / e.b, e.u), g = (x.extras || []).find(y => y.n === e.n);
+    const base = redondeaExtra(f * e.a / e.b, e.u), g = (x.extras || []).find(y => y.n === e.n);
     return {n: e.n, u: e.u, tipo: e.tipo, precio: e.precio, base, cant: g && g.manual !== false ? g.cant : base}; // manual false: sigue a los invitados
   });
 }
@@ -96,6 +98,9 @@ function etiquetaOpcion(o, b, todas) {
   const rep = (todas || []).filter(z => norm(z.color) === norm(o.color)).length > 1;
   return o.color && !rep ? o.color : o.nombre.replace(/^(mantel|moño|cubremantel)\s+/i, '').replace(/^./, c => c.toUpperCase());
 }
+// La silla del paquete marca cuántas personas son
+const sillaDe = pq => pq?.piezas.find(c => tipoPieza(Store.item(c.item)) === 'silla') || null;
+const personasDe = (x, pq) => { const sp = sillaDe(pq); return sp ? cantPieza(x, sp) : 0; };
 // Cuántas de una pieza lleva un paquete del pedido: la ajustada a mano o la del paquete
 const cantPieza = (x, c) => (x.ajustes?.[c.item] != null ? Number(x.ajustes[c.item]) : Math.ceil(x.cant * c.cant - 1e-9));
 // Todas las piezas que aparta (sueltas + las de cada paquete, con la silla o color que eligió el cliente)

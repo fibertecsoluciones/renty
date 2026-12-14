@@ -1,7 +1,7 @@
 'use strict';
 /* Renty · Catálogo: inventario, paquetes y servicios en pestañas */
 
-let catTab = 'inv', catCat = '', pqEd = null;
+let catTab = 'inv', catBus = '', pqEd = null;
 const MODELOS = ['Plegable', 'Venecia', 'Crossback', 'Tiffany', 'Redonda', 'Tablón', 'Infantil', 'Cubremantel', 'Cinturón y moño'];
 const UNIDADES = ['persona', 'mesa', 'tablón', 'mesero', 'servicio'];
 // Atajos para agregar lo que no es de bodega (el dueño solo pone el número)
@@ -25,16 +25,25 @@ function vCatalogo() {
   ${catTab === 'inv' ? tablaInventario() : tablaPaquetes(catTab === 'paq' ? paqs : servs)}`;
 }
 
+// Inventario: una sola lista con buscador y lo libre hoy al lado
 function tablaInventario() {
   const r = rentadoEl(today()), cats = [...new Set(Store.items.map(i => i.cat))];
-  if (catCat && !cats.includes(catCat)) catCat = '';
-  const fila = it => { const lib = it.stock - (r[it.id] || 0); return `<tr data-act="item" data-id="${it.id}" tabindex="0">
-    <td><b>${esc(it.nombre)}</b>${it.modelo || it.color ? `<small>${esc([it.modelo, it.color].filter(Boolean).join(' · '))}</small>` : ''}</td>
+  const fila = it => { const lib = it.stock - (r[it.id] || 0); return `<tr data-act="item" data-id="${it.id}" data-q="${esc(norm([it.nombre, it.cat, it.modelo, it.color].join(' ')))}" data-g="${esc(it.cat)}" tabindex="0">
+    <td><b>${esc(it.nombre)}</b></td>
     <td class="n">${it.stock}</td><td class="n"><span class="lib ${nivel(lib, it.stock)}">${lib}</span></td><td class="n">${money(it.precio)}</td></tr>`; };
-  const grupos = (catCat ? [catCat] : cats).map(c => `${catCat ? '' : `<tr class="grp"><td colspan="4">${esc(c)}</td></tr>`}${Store.items.filter(i => i.cat === c).map(fila).join('')}`).join('');
-  return `<div class="pills">${['', ...cats].map(c => `<button class="${catCat === c ? 'on' : ''}" data-act="cat-cat" data-c="${esc(c)}">${c ? esc(c) : 'Todo'}</button>`).join('')}</div>
-  <div class="tblw"><table class="tbl"><thead><tr><th>Pieza</th><th class="n">Tienes</th><th class="n">Libres hoy</th><th class="n">Precio</th></tr></thead><tbody>${grupos}</tbody></table></div>
-  <p class="sub" style="margin-top:10px">Registra cada tipo y color por separado (Tiffany dorada, Tiffany blanca) para saber cuántas te quedan libres de cada una.</p>`;
+  const grupos = cats.map(c => `<tr class="grp" data-g="${esc(c)}"><td colspan="4">${esc(c)}</td></tr>${Store.items.filter(i => i.cat === c).map(fila).join('')}`).join('');
+  setTimeout(() => filtrarInv(catBus), 0);
+  return `<input id="cBus" type="search" class="bus" value="${esc(catBus)}" placeholder="Buscar: mantel dorado, tiffany, tablón…" aria-label="Buscar en el inventario" autocomplete="off">
+  <div class="tblw"><table class="tbl" id="invT"><thead><tr><th>Pieza</th><th class="n">Tienes</th><th class="n">Libres hoy</th><th class="n">Precio</th></tr></thead><tbody>${grupos}</tbody></table></div>
+  <p class="sub" id="invVacio" hidden>No hay nada con ese nombre. <button class="chip sm" data-act="item-nuevo">+ Agregarlo</button></p>`;
+}
+function filtrarInv(q) {
+  catBus = q || '';
+  const t = document.getElementById('invT'); if (!t) return;
+  const ws = norm(catBus).split(/\s+/).filter(Boolean), vis = new Set();
+  t.querySelectorAll('tr[data-q]').forEach(tr => { const ok = ws.every(w => tr.dataset.q.includes(w)); tr.hidden = !ok; if (ok) vis.add(tr.dataset.g); });
+  t.querySelectorAll('tr.grp').forEach(tr => { tr.hidden = !vis.has(tr.dataset.g); });
+  const v = document.getElementById('invVacio'); if (v) v.hidden = vis.size > 0;
 }
 
 function tablaPaquetes(lista) {
@@ -45,20 +54,105 @@ function tablaPaquetes(lista) {
   <p class="sub" style="margin-top:10px">${catTab === 'paq' ? 'Cada paquete tiene un precio fijo y aparta de tu bodega lo que incluye.' : 'Los servicios no apartan piezas de bodega (meseros, coffee break).'}</p>`;
 }
 
-/* ---------- Pieza de inventario ---------- */
+/* ---------- Pieza de inventario: todo con botones ---------- */
+const QUE = [['silla', 'Silla', 'Sillas'], ['mesa', 'Mesa', 'Mesas'], ['mantel', 'Mantel', 'Mantelería'], ['cubre', 'Cubremantel', 'Mantelería'], ['moño', 'Moño', 'Moños'], ['otro', 'Otra cosa', '']];
+const TIPOS = {silla: ['Plegable', 'Venecia', 'Tiffany', 'Crossback', 'Infantil'], mesa: ['Redonda', 'Tablón', 'Infantil'], mantel: ['Redonda', 'Tablón', 'Infantil']};
+const COLORES = ['Blanco', 'Dorado', 'Rosa', 'Negro', 'Plata'];
+let itEd = null;
+// "Dorado" → "dorada" para silla y mesa
+const colorDe = (c, fem) => { const t = (c || '').toLowerCase(); return fem && /o$/.test(t) ? t.slice(0, -1) + 'a' : t; };
+function nombreAuto(e) {
+  const c = e.color, t = e.modelo;
+  const n = {
+    silla: `Silla ${(t || '').toLowerCase() === 'tiffany' ? 'Tiffany' : (t || '').toLowerCase()} ${colorDe(c, true)}`,
+    mesa: t === 'Tablón' ? 'Tablón' : `Mesa ${(t || '').toLowerCase()} ${colorDe(c, true)}`,
+    mantel: `Mantel ${t === 'Tablón' ? 'para tablón' : t === 'Redonda' ? 'redondo' : (t || '').toLowerCase()} ${colorDe(c)}`,
+    cubre: `Cubremantel ${colorDe(c)}`, 'moño': `Moño ${colorDe(c)}`
+  }[e.que];
+  return n ? n.replace(/\s+/g, ' ').trim() : e.nombre;
+}
+const queDe = it => { const t = tipoPieza(it); return t || (/cubremantel/i.test(`${it.modelo} ${it.nombre}`) ? 'cubre' : 'otro'); };
 function formItem(id) {
-  const it = id ? Store.item(id) : {id: '', nombre: '', cat: catCat || 'Sillas', modelo: '', color: '', stock: 0, precio: 0, repo: 0};
-  const cats = [...new Set(Store.items.map(i => i.cat))];
-  const colores = [...new Set(Store.items.map(i => i.color).filter(Boolean))];
-  openSheet(id ? 'Editar pieza' : 'Nueva pieza', `
-    <label for="iNom">Nombre</label><input id="iNom" value="${esc(it.nombre)}" placeholder="Ej. Silla Tiffany dorada">
-    <label for="iCat">Categoría</label><input id="iCat" list="catList" value="${esc(it.cat)}"><datalist id="catList">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-    <div class="g2"><div><label for="iMod">${/mantel/i.test(it.cat) ? '¿Para qué mesa?' : 'Tipo o modelo'}</label><input id="iMod" list="modList" value="${esc(it.modelo || '')}" placeholder="Ej. Tiffany"><datalist id="modList">${MODELOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
-    <div><label for="iCol">Color</label><input id="iCol" list="colList" value="${esc(it.color || '')}" placeholder="Ej. Dorado"><datalist id="colList">${colores.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div>
-    <div class="g2"><div><label for="iStock">Cuántas tienes</label><input id="iStock" type="number" inputmode="numeric" min="0" value="${it.stock}"></div>
-    <div><label for="iPre">Precio por evento</label><input id="iPre" type="number" inputmode="decimal" min="0" step="0.5" value="${it.precio}"></div></div>
-    <label for="iRepo">Precio de reposición (si se daña o se pierde)</label><input id="iRepo" type="number" inputmode="decimal" min="0" value="${it.repo || it.precio * 10}">`,
-    `<button class="btn pri full" data-act="item-guardar" data-id="${esc(it.id)}">Guardar pieza</button>`);
+  const it = id ? Store.item(id) : null;
+  itEd = it ? {id: it.id, nombre: it.nombre, cat: it.cat, modelo: it.modelo || '', color: it.color || '', stock: it.stock, precio: it.precio, repo: it.repo || 0, que: queDe(it)}
+    : {id: '', nombre: '', cat: 'Mantelería', modelo: 'Redonda', color: 'Blanco', stock: 10, precio: 50, repo: 0, que: 'mantel'};
+  itEd._nom = !!it && itEd.que !== 'otro' && nombreAuto(itEd) !== it.nombre;   // nombre escrito a mano: no se lo cambiamos
+  openSheet(id ? 'Editar pieza' : 'Nueva pieza', '<div id="iBody"></div>',
+    `<button class="btn pri full" data-act="item-guardar" data-id="${esc(itEd.id)}">${id ? 'Guardar' : 'Agregar al inventario'}</button>`);
+  pintarItem();
+}
+function leerItem() {
+  const e = itEd, v = id => document.getElementById(id)?.value;
+  if (v('iNom') != null) e.nombre = v('iNom').trim();
+  if (v('iTipo') != null) e.modelo = v('iTipo').trim();
+  if (v('iCol') != null) e.color = v('iCol').trim();
+  if (v('iCat') != null) e.cat = v('iCat').trim();
+  if (v('iStock') != null) e.stock = Math.max(0, parseInt(v('iStock'), 10) || 0);
+  if (v('iPre') != null) e.precio = Math.max(0, Number(v('iPre')) || 0);
+  if (v('iRepo') != null) e.repo = Math.max(0, Number(v('iRepo')) || 0);
+}
+function pintarItem() {
+  const e = itEd, tipos = TIPOS[e.que], otro = e.que === 'otro';
+  if (!otro && !e._nom) e.nombre = nombreAuto(e);
+  const colores = [...new Set([...COLORES, ...Store.items.filter(i => queDe(i) === e.que).map(i => i.color).filter(Boolean)])];
+  const chip = (act, val, on, txt) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${esc(val)}">${esc(txt || val)}</button>`;
+  const otrasCats = [...new Set(Store.items.filter(i => queDe(i) === 'otro').map(i => i.cat))];
+  $('#iBody').innerHTML = `
+    <label>¿Qué es?</label><div class="chips wrap">${QUE.map(([k, l]) => chip('it-que', k, e.que === k, l)).join('')}</div>
+    ${tipos ? `<label>${e.que === 'mantel' ? '¿Para qué mesa?' : e.que === 'mesa' ? '¿Qué mesa?' : '¿Qué silla?'}</label><div class="chips wrap">${tipos.map(t => chip('it-tipo', t, e.modelo === t, e.que === 'mantel' && t === 'Redonda' ? 'Redonda' : t)).join('')}${e.que === 'silla' ? `${!tipos.includes(e.modelo) || e._otroT ? `<input id="iTipo" value="${esc(tipos.includes(e.modelo) ? '' : e.modelo)}" placeholder="Otro tipo" style="width:140px;min-height:40px">` : chip('it-otro-t', '', false, '+ Otro')}` : ''}</div>` : ''}
+    ${otro ? `<label for="iNom">Nombre</label><input id="iNom" value="${esc(e.nombre)}" placeholder="Ej. Nevera grande">
+      <label>¿En qué grupo va?</label><div class="chips wrap">${otrasCats.map(c => chip('it-cat', c, e.cat === c)).join('')}<input id="iCat" value="${esc(otrasCats.includes(e.cat) ? '' : e.cat)}" placeholder="Otro grupo" style="width:140px;min-height:40px"></div>` : ''}
+    ${e.que === 'mesa' && e.modelo !== 'Infantil' ? '' : `<label>Color</label><div class="chips wrap">${colores.map(c => chip('it-col', c, e.color === c)).join('')}${!colores.includes(e.color) || e._otroC ? `<input id="iCol" value="${esc(colores.includes(e.color) ? '' : e.color)}" placeholder="Otro color" style="width:130px;min-height:40px">` : chip('it-otro-c', '', false, '+ Otro')}</div>`}
+    <div class="g2"><div><label for="iStock">¿Cuántos tienes?</label><div class="step"><button data-act="it-cant" data-d="-1" aria-label="Menos">−</button><input id="iStock" type="number" inputmode="numeric" min="0" value="${e.stock}"><button data-act="it-cant" data-d="1" aria-label="Más">+</button></div></div>
+      <div><label for="iPre">Precio por evento</label><input id="iPre" type="number" inputmode="decimal" min="0" value="${e.precio}"></div></div>
+    <details class="hrs"><summary>Precio si se daña o se pierde: ${money(e.repo || e.precio * 10)} <span>Cambiar</span></summary><input id="iRepo" type="number" inputmode="decimal" min="0" value="${e.repo || e.precio * 10}"></details>
+    ${otro ? '' : `<div class="iprev" id="iPrev">Se guarda como: <b id="iPrevB">${esc(e.nombre || '…')}</b> · <span id="iPrevN">${e.stock}</span> <button class="chip sm" data-act="it-nom">Cambiar nombre</button>${e._nomEd ? `<input id="iNom" value="${esc(e.nombre)}" style="margin-top:8px">` : ''}</div>`}`;
+}
+function actItem(a, b) {
+  if (!itEd || !a.startsWith('it-')) return false;
+  leerItem();
+  const e = itEd, v = b.dataset.v;
+  switch (a) {
+    case 'it-que': {
+      e.que = v; e._nom = false; e._otroT = e._otroC = false;
+      const q = QUE.find(x => x[0] === v);
+      e.cat = q[2] || (e.que === 'otro' ? '' : e.cat);
+      e.modelo = TIPOS[v] ? TIPOS[v][0] : v === 'cubre' ? 'Cubremantel' : v === 'moño' ? 'Cinturón y moño' : '';
+      if (v === 'otro') { e.nombre = ''; e.color = ''; }
+      if (v === 'mesa') e.color = '';
+      else if (!e.color && v !== 'otro') e.color = 'Blanco';
+      break; }
+    case 'it-tipo': e.modelo = v; e._otroT = false; if (e.que === 'mesa') e.color = v === 'Infantil' ? 'Colores' : ''; break;
+    case 'it-otro-t': e._otroT = true; e.modelo = ''; break;
+    case 'it-col': e.color = v; e._otroC = false; break;
+    case 'it-otro-c': e._otroC = true; e.color = ''; break;
+    case 'it-cat': e.cat = v; break;
+    case 'it-cant': e.stock = Math.max(0, e.stock + Number(b.dataset.d) * (e.stock >= 20 ? 10 : 1)); break;
+    case 'it-nom': e._nomEd = true; e._nom = true; break;
+    default: return false;
+  }
+  pintarItem();
+  if (a === 'it-otro-t') document.getElementById('iTipo')?.focus();
+  if (a === 'it-otro-c') document.getElementById('iCol')?.focus();
+  if (a === 'it-nom') document.getElementById('iNom')?.focus();
+  return true;
+}
+// Al escribir: el nombre que se guardará se actualiza solo
+function onItemInput(e) {
+  if (!itEd || !document.getElementById('iBody')) return;
+  const id = e.target.id;
+  if (id === 'iNom') { itEd._nom = true; return; }
+  leerItem();
+  if (itEd.que !== 'otro' && !itEd._nom) itEd.nombre = nombreAuto(itEd);
+  const pb = document.getElementById('iPrevB'), pn = document.getElementById('iPrevN');
+  if (pb) pb.textContent = itEd.nombre || '…';
+  if (pn) pn.textContent = itEd.stock;
+}
+function datosItem() {
+  leerItem();
+  const e = itEd;
+  if (e.que !== 'otro' && !e._nom) e.nombre = nombreAuto(e);
+  return {id: e.id || null, nombre: e.nombre, cat: e.cat || 'Otros', modelo: e.modelo, color: e.color, stock: e.stock, precio: e.precio, repo: e.repo || e.precio * 10};
 }
 
 /* ---------- Armar un paquete: como un pedido de ejemplo ---------- */
@@ -118,10 +212,10 @@ function vistaPrevia() {
   el.innerHTML = e.precio ? `Ejemplo: si son <b>${n} ${esc(plural(e.unidad))}</b>, cobras ${n} × ${money(e.precio)} = <b>${money(n * e.precio)}</b>` : `Escribe cuánto cobras por cada ${esc(e.unidad)}.`;
 }
 function actCatalogo(a, b, id) {
+  if (actItem(a, b)) return true;
   const k = Number(b.dataset.k);
   switch (a) {
     case 'cat-tab': catTab = b.dataset.t; render(); return true;
-    case 'cat-cat': catCat = b.dataset.c; render(); return true;
     case 'pe-abrir': abrirPaquete(id, catTab === 'srv'); return true;
     case 'pe-nuevo': abrirPaquete('', false); return true;
     case 'pe-nuevo-srv': abrirPaquete('', true); return true;

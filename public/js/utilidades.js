@@ -20,4 +20,6 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const ESTADOS = ['Apartado', 'Entregado', 'Recolectado', 'Liquidado'];
 const COLOR = {Apartado: '#d99800', Entregado: '#2f6fed', Recolectado: '#8a4dd6', Liquidado: '#15975a', Cancelado: '#8a9593', 'Cotización': '#3a7ca5'};
 const vivo = p => p.estado !== 'Cancelado' && p.estado !== 'Cotización';
-const pill = e => `<span class="pill" style="--c:${COLOR[e]}">${esc(e)}</span>`;
+// Palabras simples para los estados (en la base se guarda 'Recolectado')
+const estadoTxt = e => (e === 'Recolectado' ? 'Recogido' : e);
+const pill = e => `<span class="pill" style="--c:${COLOR[e]}">${esc(estadoTxt(e))}</span>`;

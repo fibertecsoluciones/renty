@@ -22,7 +22,7 @@ function vAgenda() {
     <button class="btn ghost" data-act="mes" data-n="1" aria-label="Mes siguiente">›</button>
   </div>
   <div class="cal">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(w => `<div class="wd">${w}</div>`).join('')}${cells}</div>
-  <div class="row" style="gap:12px;margin-top:10px;font-size:13px;color:var(--mut)">${ESTADOS.map(e => `<span><span class="dot" style="background:${COLOR[e]}"></span>${e}</span>`).join('')}</div>
+  <div class="row" style="gap:12px;margin-top:10px;font-size:13px;color:var(--mut)">${ESTADOS.map(e => `<span><span class="dot" style="background:${COLOR[e]}"></span>${estadoTxt(e)}</span>`).join('')}</div>
   </div><div>
   <h2>${fmtDL(calSel).replace(/^./, c => c.toUpperCase())}</h2>
   ${ent.length ? ent.map(p => cardPedido(p)).join('') : '<div class="empty">Sin entregas este día</div>'}

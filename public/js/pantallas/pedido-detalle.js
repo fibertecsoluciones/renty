@@ -28,7 +28,7 @@ function verPedido(id) {
   else accion = `<div class="inc"><b>Pedido liquidado.</b> Todo entregado, recogido y pagado.</div>`;
   openSheet(esc(p.folio), `
     <div class="t row" style="justify-content:space-between"><div><div style="font-size:22px;font-weight:700;line-height:1.15">${esc(p.cliente.nombre)}</div><div class="sub">${esc(p.evento)}</div></div>${pill(p.estado)}</div>
-    ${p.estado !== 'Cancelado' ? `<div class="steps">${ESTADOS.map((e, k) => `<div class="${k <= i ? 'on' : ''}" style="--c:${COLOR[e]}"><i></i>${e}</div>`).join('')}</div>` : '<p class="warnbox" style="margin-top:12px">Pedido cancelado. No ocupa inventario.</p>'}
+    ${p.estado !== 'Cancelado' ? `<div class="steps">${ESTADOS.map((e, k) => `<div class="${k <= i ? 'on' : ''}" style="--c:${COLOR[e]}"><i></i>${estadoTxt(e)}</div>`).join('')}</div>` : '<p class="warnbox" style="margin-top:12px">Pedido cancelado. No ocupa inventario.</p>'}
     ${accion}
     <div class="acts">
       <a class="btn wa" href="${esc(waLink(p))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>WhatsApp</a>
@@ -64,7 +64,7 @@ function verPedido(id) {
     </div>
     ${p.pagos.length ? `<h3 class="sec">Pagos</h3><table>${p.pagos.map(x => `<tr><td>${esc(x.n)}</td><td>${fmtD(x.f)}</td><td class="n">${money(x.m)}</td></tr>`).join('')}</table>` : ''}
     <h3 class="sec">Historial</h3>
-    ${p.hist.map(h => `<div class="row" style="margin-bottom:6px"><span class="dot" style="background:${COLOR[h.e]}"></span><span>${esc(h.e)}</span><span class="sub">${fmtD(h.f)}</span></div>`).join('')}
+    ${p.hist.map(h => `<div class="row" style="margin-bottom:6px"><span class="dot" style="background:${COLOR[h.e]}"></span><span>${esc(estadoTxt(h.e))}</span><span class="sub">${fmtD(h.f)}</span></div>`).join('')}
     </div></details>
 `);
   sheetDe = p.id;
