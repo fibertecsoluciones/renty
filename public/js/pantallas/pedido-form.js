@@ -46,11 +46,12 @@ function formPedido() {
         <div class="g2"><div><label for="fEh">Hora de entrega</label><input id="fEh" type="time" value="${p.ent.h}"></div><div><label for="fRh">Hora de recolección</label><input id="fRh" type="time" value="${p.rec.h}"></div></div>
         <label for="fRd">Fecha de recolección</label><input id="fRd" type="date" value="${p.rec.d}"></details>
       <h2>¿Qué va a rentar?</h2>
-      <div class="pkg">${Store.paquetes.filter(x => x.piezas.length).map(pq => `<button class="${p.paquetes.some(y => y.paquete === pq.id) ? 'on' : ''}" data-act="f-pq" data-i="${pq.id}"><b>${esc(pq.nombre)}</b><span>${money(pq.precio)} por ${esc(pq.unidad)}</span></button>`).join('')}</div>
+      <div class="pkg">${Store.paquetes.filter(x => x.piezas.length).map(pq => `<button class="${p.paquetes.some(y => y.paquete === pq.id) ? 'on' : ''}" data-act="f-pq" data-i="${pq.id}"><b>${esc(pq.nombre)}</b><span>${money(pq.precio)} por ${esc(pq.unidad)}</span></button>`).join('')}
+        ${SUELTAS.filter(([c]) => Store.items.some(it => it.cat === c)).map(([c, l]) => `<button class="${p._cat === c ? 'on' : ''}" data-act="f-cat" data-c="${esc(c)}"><b>${esc(l)}</b><span>${esc(Store.items.filter(it => it.cat === c).map(it => it.modelo || it.nombre).filter((v, i, a) => a.indexOf(v) === i).slice(0, 4).join(', '))}</span></button>`).join('')}</div>
       <div id="fSel"></div>
       ${Store.paquetes.some(x => !x.piezas.length) ? `<h3 class="sec">¿Algo más?</h3>
       <div class="chips wrap">${Store.paquetes.filter(x => !x.piezas.length).map(pq => `<button class="chip ${p.paquetes.some(y => y.paquete === pq.id) ? 'on' : ''}" data-act="f-pq" data-i="${pq.id}">+ ${esc(pq.nombre)}</button>`).join('')}</div>` : ''}
-      <details class="fold" style="margin-top:14px" ${p.lineas.length ? 'open' : ''}><summary><span><b>Piezas sueltas</b><small>Toldos, neveras, sillas o mesas por pieza</small></span></summary><div id="fLin" style="padding:0 14px 6px"></div></details>`;
+      <details class="fold" id="fSueltas" style="margin-top:14px" ${p.lineas.length || p._cat ? 'open' : ''}><summary><span><b>${p._cat ? esc((SUELTAS.find(([c]) => c === p._cat) || [, p._cat])[1]) : 'Piezas sueltas'}</b><small>${p._cat ? 'Por pieza, sin paquete' : 'Toldos, neveras, sillas o mesas por pieza'}</small></span></summary><div id="fLin" style="padding:0 14px 6px"></div></details>`;
   } else if (p._step === 2) {
     const prev = clientesPrevios();
     b.innerHTML = `
@@ -117,8 +118,11 @@ function setPaq(id, cant, rewrite) {
   syncForm(false);
 }
 // Toques dentro del paso 1 (paquetes, silla y color, extras)
+// Lo que se renta solo, sin paquete: botón grande al cotizar → categoría del inventario
+const SUELTAS = [['Sillas', 'Solo sillas'], ['Toldos', 'Toldos'], ['Neveras', 'Neveras grandes']];
 function actForm(a, b) {
   if (!draft) return false;
+  if (a === 'f-cat') { readForm(); draft._cat = draft._cat === b.dataset.c ? '' : b.dataset.c; formPedido(); if (draft._cat) document.getElementById('fSueltas')?.scrollIntoView?.({behavior: 'smooth', block: 'start'}); return true; }
   const id = Number(b.dataset.i || b.dataset.p), x = draft.paquetes.find(y => y.paquete === id);
   switch (a) {
     case 'f-pq': {
@@ -156,7 +160,8 @@ function bloquePaq(x) {
 }
 function detalleBloque(x, lib) {
   const pq = Store.paquete(x.paquete); if (!pq) return '';
-  let h = '';
+  const det = detallePaq(pq, x);
+  let h = det ? `<div class="incl">${det.split(' · ').map(t => { const [k, v] = t.split(': '); return `<div><span>${esc(k)}</span>${esc(v)}</div>`; }).join('')}</div>` : '';
   if (pq.opciones.length) h += `<label>¿Cuál prefiere?</label><div class="chips wrap">${pq.opciones.map(o => `<button class="chip ${x.opcion === o ? 'on' : ''}" data-act="f-op" data-p="${x.paquete}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   for (const c of pq.piezas.filter(c => c.elegible)) {
     const base = Store.item(c.item); if (!base) continue;
@@ -212,7 +217,7 @@ function syncForm(rebuild) {
       if (bx) bx.innerHTML = detalleBloque(x, lib);
     }
     if (rebuild && $('#fLin')) {
-      $('#fLin').innerHTML = Store.items.map(it => `<div class="line" id="ln-${esc(it.id)}"><div><div class="nm">${esc(it.nombre)}</div>${it.modelo || it.color ? `<div class="sub" style="font-size:13px">${esc([it.modelo, it.color].filter(Boolean).join(' · '))}</div>` : ''}<div class="av" id="av-${esc(it.id)}"></div></div>
+      $('#fLin').innerHTML = (p._cat ? '<button class="btn ghost" data-act="f-cat" data-c="" style="margin:4px 0">Ver todas las piezas</button>' : '') + Store.items.filter(it => !p._cat || it.cat === p._cat || p.lineas.some(l => l.item === it.id)).map(it => `<div class="line" id="ln-${esc(it.id)}"><div><div class="nm">${esc(it.nombre)}</div>${it.modelo || it.color ? `<div class="sub" style="font-size:13px">${esc([it.modelo, it.color].filter(Boolean).join(' · '))}</div>` : ''}<div class="av" id="av-${esc(it.id)}"></div></div>
         <div class="row" style="gap:6px;flex-wrap:nowrap">${it.stock >= 50 ? `<button class="chip" data-act="mas10" data-i="${esc(it.id)}" aria-label="Diez más">+10</button>` : ''}
         <div class="step"><button data-act="menos" data-i="${esc(it.id)}" aria-label="Menos">−</button><input id="q-${esc(it.id)}" type="number" inputmode="numeric" min="0" value="${cant(it.id)}" aria-label="Cantidad de ${esc(it.nombre)}"><button data-act="mas" data-i="${esc(it.id)}" aria-label="Más">+</button></div></div></div>`).join('');
     }
@@ -232,8 +237,25 @@ function syncForm(rebuild) {
     <div class="big"><span>Saldo pendiente</span><span class="saldo">${money(Math.max(0, t.total - t.pagado))}</span></div>`;
   const errs = erroresPaso(p._step);
   const stock = errs.some(e => e.includes('libres'));
-  $('#fErr').innerHTML = errs.length ? (stock ? `<div class="warnbox">Sin stock suficiente. ${errs.filter(e => e.includes('libres')).slice(0, 2).map(esc).join('. ')}.${errs.filter(e => e.includes('libres')).length > 2 ? ` Y ${errs.filter(e => e.includes('libres')).length - 2} piezas más.` : ''}</div>` : `<p class="sub" style="margin:0 0 8px">${esc(errs[0])}</p>`) : '';
+  $('#fErr').innerHTML = errs.length ? (stock ? `<div class="warnbox">${faltaTexto(p)}</div>` : `<p class="sub" style="margin:0 0 8px">${esc(errs[0])}</p>`) : '';
   $('#fSave').disabled = errs.length > 0;
+}
+// Explica en palabras simples por qué no alcanza: qué falta, quién lo tiene apartado esos días y qué otra silla sí hay
+function faltaTexto(p) {
+  const lib = libresRango(p.ent.d, p.rec.d, p.id), out = [];
+  const faltan = expandir(p).filter(l => l.cant > Math.max(0, lib[l.item]));
+  for (const l of faltan.slice(0, 2)) {
+    const it = Store.item(l.item) || {}, L = Math.max(0, lib[l.item]);
+    const quien = Store.pedidos.filter(o => ocupa(o) && o.id !== p.id && o.ent.d <= p.rec.d && p.ent.d <= o.rec.d && piezasDe(o).some(z => z.item === l.item))
+      .map(o => `${o.cliente.nombre.split(' ')[0]}${o.evento ? ' (' + o.evento + ')' : ''}`);
+    let t = `<b>${esc(it.nombre)}:</b> necesitas ${l.cant} y quedan ${L} libres de ${it.stock}.`;
+    if (quien.length) t += ` Esos días ya están apartadas para ${esc(quien.slice(0, 3).join(', '))}${quien.length > 3 ? ' y más' : ''}.`;
+    const otra = Store.items.filter(o => o.cat === it.cat && o.id !== it.id && Math.max(0, lib[o.id]) >= l.cant)[0];
+    if (otra && p.paquetes.some(x => Store.paquete(x.paquete)?.piezas.some(c => c.elegible && (x.elige?.[c.item] || c.item) === it.id))) t += ` Puedes escoger ${esc(otra.nombre)}: hay ${Math.max(0, lib[otra.id])} libres.`;
+    out.push(t);
+  }
+  if (faltan.length > 2) out.push(`Y faltan ${faltan.length - 2} piezas más. Prueba con otra fecha o menos personas.`);
+  return out.join('<br>');
 }
 function irPaso(n) {
   readForm();

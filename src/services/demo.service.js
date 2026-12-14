@@ -6,7 +6,7 @@ const Paquete = require('../models/paquete.model');
 const {hoy, sumarDias} = require('../utils/fechas');
 
 const ESTADOS = ['Apartado', 'Entregado', 'Recolectado', 'Liquidado'];
-const PQ = {ban: 'Banquete completo', med: 'Medio banquete', for: 'Mesa con sillas forradas', sen: 'Mesa con sillas sencillas', tab: 'Tablón con mantel', inf: 'Mesa infantil con sillas', cof: 'Coffee break', mes: 'Mesero independiente'};
+const PQ = {ban: 'Banquete de un tiempo', med: 'Medio banquete', for: 'Mesa con sillas forradas', sen: 'Mesa con sillas sencillas', tab: 'Tablón con mantel', inf: 'Mesa infantil con sillas', cof: 'Coffee break', mes: 'Mesero independiente'};
 
 // [días a la entrega, días a la recolección, hora entrega, hora recolección, evento, cliente, tel, dirección, referencia,
 //  paquetes [[código, cantidad, opción]], piezas sueltas [[código, cantidad]], flete, estado, % de anticipo, daños]

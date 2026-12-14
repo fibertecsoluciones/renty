@@ -8,7 +8,7 @@ const {HttpError} = require('../utils/errores');
 // extras: [nombre, medida, a, b, precio si piden más, tipo] = "a medida cada b unidades".
 const MESEROS = ['Meseros', 'meseros', 1, 25, 450, 'personal'];
 const BASE = [
-  {nombre: 'Banquete completo', cat: 'Banquetes', unidad: 'persona', precio: 260,
+  {nombre: 'Banquete de un tiempo', cat: 'Banquetes', unidad: 'persona', precio: 260,
     desc: 'Tú disfruta tu evento, nosotros nos encargamos del resto.', incluye: ['Montaje y atención durante el evento'],
     piezas: {'sp*': 1, 'cm*': 1, mr: 0.1, xl: 0.1, xc: 0.1, lz: 1, cr: 1},
     extras: [MESEROS, ['Refresco', 'litros', 1, 2, 0, 'bebida'], ['Hielo', 'bolsas', 1, 10, 0, 'bebida'],

@@ -22,10 +22,11 @@ const BASE = [
   ['fs', 'Funda para silla blanca', 'Mantelería', 'Funda', 'Blanco', 200, 12, 150],
   ['lz', 'Juego de loza (plato, cubiertos y vaso)', 'Loza', 'Juego', 'Blanco', 300, 12, 120],
   ['ln', 'Toldo 6 x 8 m', 'Toldos', '6 x 8 m', 'Blanco', 3, 1200, 6000],
-  ['nv', 'Nevera grande', 'Equipo', 'Grande', '', 6, 350, 2500],
+  ['nv', 'Nevera grande', 'Neveras', 'Grande', '', 6, 350, 2500],
   ['cm', 'Moño rosa para silla', 'Moños', 'Cinturón y moño', 'Rosa', 200, 10, 80],
   ['cd', 'Moño dorado para silla', 'Moños', 'Cinturón y moño', 'Dorado', 150, 10, 80],
-  ['cr', 'Vaso de cristal', 'Cristalería', 'Vaso', 'Transparente', 300, 5, 40]
+  ['cr', 'Vaso de cristal', 'Cristalería', 'Vaso', 'Transparente', 300, 5, 40],
+  ['lg', 'Toldo 10 x 20 m', 'Toldos', '10 x 20 m', 'Blanco', 2, 2800, 15000]
 ];
 
 async function listar(negocioId) {
