@@ -37,7 +37,9 @@ function pedido(b, {cotizacion = false} = {}) {
     const elige = {};
     for (const [k, v] of Object.entries(x.elige && typeof x.elige === 'object' ? x.elige : {})) if (entero(k) > 0 && entero(v) > 0) elige[entero(k)] = entero(v);
     const extras = (Array.isArray(x.extras) ? x.extras : []).slice(0, 30).map(e => ({n: texto(e?.n, 80), cant: Math.max(0, Math.round(Number(e?.cant) * 10) / 10 || 0)})).filter(e => e.n);
-    return {paquete, cant, precio, opcion: texto(x.opcion, 80), elige, extras};
+    const ajustes = {};
+    for (const [k, v] of Object.entries(x.ajustes && typeof x.ajustes === 'object' ? x.ajustes : {})) { const n = entero(v); if (entero(k) > 0 && n >= 0) ajustes[entero(k)] = n; }
+    return {paquete, cant, precio, opcion: texto(x.opcion, 80), elige, extras, ajustes};
   });
   if (!lineas.length && !paquetes.length) throw new HttpError(400, 'Agrega al menos un paquete o artículo');
   const flete = monto(b.flete || 0), anticipo = monto(b.anticipo || 0);
@@ -78,7 +80,8 @@ function paquete(b) {
 function negocio(b) {
   const logo = String(b?.logo || '');
   if (logo && (!logo.startsWith('data:image/') || logo.length > 400000)) throw new HttpError(400, 'El logo debe ser una imagen de menos de 300 KB');
-  const n = {nombre: texto(b?.nombre, 120), giro: texto(b?.giro, 120), tel: texto(b?.tel, 30), dir: texto(b?.dir, 200), logo, clausulas: texto(b?.clausulas, 5000)};
+  const n = {nombre: texto(b?.nombre, 120), giro: texto(b?.giro, 120), tel: texto(b?.tel, 30), dir: texto(b?.dir, 200), logo, clausulas: texto(b?.clausulas, 5000),
+    color: /^#[0-9a-f]{6}$/i.test(b?.color || '') ? b.color : '#4f46e5', casillas: texto(b?.casillas, 600), leyenda: texto(b?.leyenda, 400)};
   if (!n.nombre) throw new HttpError(400, 'Escribe el nombre del negocio');
   return n;
 }

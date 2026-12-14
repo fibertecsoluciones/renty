@@ -157,3 +157,16 @@ details.fold>.panel,details.fold>div{margin:0 8px 8px}
 .ex small.bad{color:var(--bad);font-weight:600}
 .blk .g2 .step{width:100%}.blk .g2 .step input{flex:1;width:0;min-width:36px}.blk .g2 .step button{width:40px;flex:none}.mini b{min-width:48px}.ex>div:first-child{min-width:0}
 .mini{flex:none}.mini button{flex:none}
+/* Contrato de servicio (vista previa) */
+.nota.ct{--ct:#4f46e5;font-size:12px}
+.ct-h{display:flex;gap:10px;align-items:center;margin-bottom:10px}.ct-h .lg{width:54px;height:54px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:8px}.ct-h .lg img{width:100%;height:100%;object-fit:contain}
+.ct-h h4{color:var(--ct);font-size:16px}.ct-t{text-align:right;display:grid;gap:1px}.ct-t b{font-size:13px}.ct-t small{font-size:8.5px;letter-spacing:.05em;color:#555;border-bottom:2px solid var(--ct);padding-bottom:3px}.ct-t span{font-size:10.5px}
+.ct-f{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:8px}.ct-f div{border-bottom:1px solid #bbb;padding:2px 0}.ct-f .w{grid-column:1/-1}.ct-f span{font-weight:700;margin-right:4px}
+.ct-tb{border:1px solid #777}.ct-tb th{background:#2b2b2b;color:#fff!important;text-align:center;font-weight:600;font-size:11px}.ct-tb td{border:1px solid #999}.ct-tb td:first-child{text-align:center;width:22%}.ct-tb .dt{font-size:10px;color:#666;margin-top:2px}
+.ct-tot{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.ct-tot div{display:flex;gap:4px;align-items:center}.ct-tot span{font-weight:700}.ct-tot b{flex:1;border:1px solid #777;padding:3px 6px;font-size:13px}
+.ct-bar{background:var(--ct);color:#fff;font-weight:700;border-radius:4px;padding:3px 8px;margin-top:6px}.ct-bar.sm{display:inline-block;font-size:10px;letter-spacing:.06em;border-radius:2px}
+.ct-inc{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 2px}.ct-inc span{display:flex;align-items:center;gap:4px}.ct-inc i{width:13px;height:13px;border:1px solid #444;display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ct);font-weight:700}
+.ct-nota{border:1px solid #888;border-radius:4px;padding:4px 8px;margin:6px 0;min-height:26px}.ct-nota span{font-weight:700;margin-right:6px}
+.ct-ley{font-style:italic;text-align:center;font-size:10.5px;margin:4px 0 8px}
+.ct-c{font-size:10.5px;padding-left:16px}.ct-gr{text-align:center;letter-spacing:.15em;font-size:10.5px;margin-top:16px;color:#444;border-top:2px solid var(--ct);padding-top:6px}
+.nota.ct .fir small{color:#666}

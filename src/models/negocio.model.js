@@ -2,15 +2,14 @@
 const {query} = require('../config/database');
 
 const CLAUSULAS = [
-  'El cliente recibe el mobiliario en buen estado y se compromete a devolverlo limpio y en las mismas condiciones.',
-  'Cualquier artículo dañado, manchado o faltante se cobrará a precio de reposición.',
-  'El apartado queda confirmado con el anticipo. Si el cliente cancela con menos de 48 horas de anticipación, el anticipo no es reembolsable.',
-  'El saldo pendiente se liquida al momento de la entrega del mobiliario.',
-  'La renta cubre hasta la fecha y hora de recolección indicadas. Cada día adicional se cobra al 50% del total.',
-  'El mobiliario no debe exponerse a la lluvia sin lona ni usarse para fines distintos a los del evento.'
+  'Aceptación del servicio. Al firmar este documento, el cliente confirma la contratación del servicio de acuerdo con los detalles aquí descritos.',
+  'Condiciones de pago. Se requiere un abono para apartar la fecha. El saldo restante se liquida el día del evento, antes de iniciar el servicio.',
+  'Daños o faltantes. El cliente se hace responsable por daños, pérdidas o faltantes del mobiliario y equipo, los cuales serán cobrados según su valor de reposición.',
+  'Cancelación o reprogramación. En caso de cancelación o cambio de fecha, se deberá notificar con anticipación. El abono no es reembolsable, pero podrá tomarse como crédito para una nueva fecha, sujeta a disponibilidad.',
+  'Aceptación. Al firmar, el cliente manifiesta que ha leído, entendido y aceptado las presentes condiciones.'
 ].join('\n');
 
-const aJson = r => r && {id: r.id, nombre: r.nombre, giro: r.giro, tel: r.telefono, dir: r.direccion, logo: r.logo, clausulas: r.clausulas, plan: r.plan};
+const aJson = r => r && {id: r.id, nombre: r.nombre, giro: r.giro, tel: r.telefono, dir: r.direccion, logo: r.logo, clausulas: r.clausulas, plan: r.plan, color: r.color || '#4f46e5', casillas: r.casillas || '', leyenda: r.leyenda || ''};
 
 async function obtener(id) {
   const r = await query('select * from negocios where id = $1', [id]);
@@ -27,9 +26,9 @@ async function crear(db, {nombre, giro, tel, dir}) {
 
 async function actualizar(id, d) {
   const r = await query(
-    `update negocios set nombre = $2, giro = $3, telefono = $4, direccion = $5, logo = $6, clausulas = $7
+    `update negocios set nombre = $2, giro = $3, telefono = $4, direccion = $5, logo = $6, clausulas = $7, color = $8, casillas = $9, leyenda = $10
      where id = $1 returning *`,
-    [id, d.nombre, d.giro, d.tel, d.dir, d.logo, d.clausulas || CLAUSULAS]
+    [id, d.nombre, d.giro, d.tel, d.dir, d.logo, d.clausulas || CLAUSULAS, d.color, d.casillas, d.leyenda]
   );
   return aJson(r.rows[0]);
 }

@@ -79,18 +79,21 @@ document.addEventListener('click', async e => {
       try {
         if (!dl) dl = await getDl();
         const blob = await pdfPedido(id);
-        if (blob && dl) { await dl.save({filename: `Nota ${p.folio} ${p.cliente.nombre}.pdf`, data: blob}); toast('PDF descargado'); }
-        else if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Nota ${p.folio} ${p.cliente.nombre}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('PDF descargado'); }
+        if (blob && dl) { await dl.save({filename: `Contrato ${p.folio} ${p.cliente.nombre}.pdf`, data: blob}); toast('PDF descargado'); }
+        else if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Contrato ${p.folio} ${p.cliente.nombre}.pdf`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('PDF descargado'); }
       } catch (err) { if (err?.code !== 'declined') toast('No se pudo descargar el PDF'); }
       b.disabled = false; b.textContent = 'Descargar PDF'; break;
     }
     case 'aj-guardar': {
       const n = Store.negocio;
       b.disabled = true;
-      try { await Store.saveNegocio({...n, nombre: $('#aNom').value.trim() || n.nombre, giro: $('#aGiro').value.trim(), tel: $('#aTel').value.trim(), dir: $('#aDir').value.trim(), clausulas: $('#aCla').value.trim() || CLAUSULAS}); toast('Ajustes guardados'); closeSheet(); }
+      try { await Store.saveNegocio({...n, nombre: $('#aNom').value.trim() || n.nombre, giro: $('#aGiro').value.trim(), tel: $('#aTel').value.trim(), dir: $('#aDir').value.trim(), clausulas: $('#aCla').value.trim() || CLAUSULAS, color: $('#aCol').value, casillas: $('#aCas').value.trim(), leyenda: $('#aLey').value.trim()}); toast('Ajustes guardados'); closeSheet(); }
       catch (e) { b.disabled = false; toast(e.message); }
       break;
     }
+    case 'cla-ej': $('#aCla').value = CLAUSULAS; break;
+    case 'nota-ej': { const p = Store.pedidos.find(x => x.estado !== 'Cotización' && x.estado !== 'Cancelado'); if (!p) { toast('Crea un pedido para ver el contrato'); break; }
+      const n = Store.negocio; Store.data.negocio = {...n, color: $('#aCol').value, casillas: $('#aCas').value, leyenda: $('#aLey').value, clausulas: $('#aCla').value || n.clausulas}; verNota(p.id); Store.data.negocio = n; break; }
     case 'sinlogo': Store.saveNegocio({...Store.negocio, logo: ''}).then(() => { header(); verAjustes(); }).catch(e => toast(e.message)); break;
     case 'salir': fetch('/api/logout', {method: 'POST', credentials: 'same-origin'}).finally(() => location.reload()); break;
     case 'reset': ask('Reiniciar demo', 'Se borran tus cambios y se cargan otra vez los pedidos de ejemplo con fechas de hoy.', 'Reiniciar', async () => { try { await Store.reset(); } catch (e) { toast(e.message); return; } semDia = today(); calSel = today(); calMes = today().slice(0, 7); filtro = 'Pendientes'; busca = ''; toast('Demo reiniciada'); closeSheet(); }); break;

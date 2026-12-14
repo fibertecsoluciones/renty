@@ -13,7 +13,14 @@ function verAjustes() {
     <div class="row"><div class="logo" style="width:54px;height:54px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden" id="aLogoPrev">${n.logo ? `<img alt="" src="${esc(n.logo)}" style="width:100%;height:100%;object-fit:contain">` : logoSvg()}</div>
     <input id="aLogo" type="file" accept="image/png,image/jpeg,image/webp" style="flex:1"></div>
     ${n.logo ? '<button class="btn ghost" data-act="sinlogo" style="margin-top:8px">Quitar logo</button>' : ''}
-    <label for="aCla">Cláusulas del contrato (una por renglón)</label><textarea id="aCla" rows="8">${esc(n.clausulas)}</textarea>
+    <h2>Contrato de servicio</h2>
+    <div class="g2"><div><label for="aCol">Color del contrato</label><input id="aCol" type="color" value="${esc(n.color || '#4f46e5')}" style="padding:4px;height:48px"></div>
+      <div><label>&nbsp;</label><button class="btn ghost full" data-act="nota-ej">Ver cómo queda</button></div></div>
+    <label for="aCas">Casillas de "Incluye" (una por renglón)</label><textarea id="aCas" rows="4" style="min-height:96px" placeholder="Plato&#10;Vaso&#10;Meseros">${esc(n.casillas || '')}</textarea>
+    <p class="sub" style="margin-top:4px">Se palomean solas si el pedido lleva algo con ese nombre.</p>
+    <label for="aLey">Leyenda bajo la nota (opcional)</label><input id="aLey" value="${esc(n.leyenda || '')}" placeholder="Ej. El servicio dura cinco horas; al terminar se retiran meseros, refrescos y hielo.">
+    <label for="aCla">Condiciones del servicio (una por renglón)</label><textarea id="aCla" rows="8">${esc(n.clausulas)}</textarea>
+    <button class="btn ghost" data-act="cla-ej" style="margin-top:6px">Usar las condiciones de ejemplo</button>
     <button class="btn pri full" data-act="aj-guardar" style="margin-top:14px">Guardar ajustes</button>
     <h2>Módulos Plan Pro</h2>
     ${proHtml()}
