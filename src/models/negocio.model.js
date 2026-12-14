@@ -9,7 +9,7 @@ const CLAUSULAS = [
   'Aceptación. Al firmar, el cliente manifiesta que ha leído, entendido y aceptado las presentes condiciones.'
 ].join('\n');
 
-const aJson = r => r && {id: r.id, nombre: r.nombre, giro: r.giro, tel: r.telefono, dir: r.direccion, logo: r.logo, clausulas: r.clausulas, plan: r.plan, color: r.color || '#4f46e5', casillas: r.casillas || '', leyenda: r.leyenda || ''};
+const aJson = r => r && {id: r.id, nombre: r.nombre, giro: r.giro, tel: r.telefono, dir: r.direccion, logo: r.logo, clausulas: r.clausulas, plan: r.plan, color: r.color || '#4f46e5', casillas: r.casillas || '', leyenda: r.leyenda || '', saludo: r.wa_saludo || '', anticipoPct: r.anticipo_pct ?? 50, vigencia: r.vigencia ?? 7};
 
 async function obtener(id) {
   const r = await query('select * from negocios where id = $1', [id]);
@@ -26,9 +26,9 @@ async function crear(db, {nombre, giro, tel, dir}) {
 
 async function actualizar(id, d) {
   const r = await query(
-    `update negocios set nombre = $2, giro = $3, telefono = $4, direccion = $5, logo = $6, clausulas = $7, color = $8, casillas = $9, leyenda = $10
+    `update negocios set nombre = $2, giro = $3, telefono = $4, direccion = $5, logo = $6, clausulas = $7, color = $8, casillas = $9, leyenda = $10, wa_saludo = $11, anticipo_pct = $12, vigencia = $13
      where id = $1 returning *`,
-    [id, d.nombre, d.giro, d.tel, d.dir, d.logo, d.clausulas || CLAUSULAS, d.color, d.casillas, d.leyenda]
+    [id, d.nombre, d.giro, d.tel, d.dir, d.logo, d.clausulas || CLAUSULAS, d.color, d.casillas, d.leyenda, d.saludo, d.anticipoPct, d.vigencia]
   );
   return aJson(r.rows[0]);
 }

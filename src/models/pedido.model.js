@@ -175,7 +175,7 @@ async function crear(negocioId, d) {
     );
     const id = r.rows[0].id;
     await guardarLineas(db, id, d);
-    if (tipo === 'pedido' && d.anticipo > 0) await db.query('insert into pagos (pedido_id, monto, fecha, concepto) values ($1, $2, $3, $4)', [id, d.anticipo, hoy(), 'Anticipo']);
+    if (tipo === 'pedido' && d.anticipo > 0) await db.query('insert into pagos (pedido_id, monto, fecha, concepto) values ($1, $2, $3, $4)', [id, d.anticipo, hoy(), d.formaPago ? `Anticipo · ${d.formaPago}` : 'Anticipo']);
     await historial(db, id, estado);
     return obtener(negocioId, id, db);
   });
@@ -231,7 +231,7 @@ async function convertir(negocioId, id, d) {
       [negocioId, id, folio, clienteId, d.evento, d.ent.d, d.ent.h, d.rec.d, d.rec.h, d.flete, d.notas]
     );
     await guardarLineas(db, id, d);
-    if (d.anticipo > 0) await db.query('insert into pagos (pedido_id, monto, fecha, concepto) values ($1, $2, $3, $4)', [id, d.anticipo, hoy(), 'Anticipo']);
+    if (d.anticipo > 0) await db.query('insert into pagos (pedido_id, monto, fecha, concepto) values ($1, $2, $3, $4)', [id, d.anticipo, hoy(), d.formaPago ? `Anticipo · ${d.formaPago}` : 'Anticipo']);
     await historial(db, id, 'Apartado');
     return obtener(negocioId, id, db);
   });

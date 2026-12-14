@@ -13,6 +13,11 @@ function verAjustes() {
     <div class="row"><div class="logo" style="width:54px;height:54px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden" id="aLogoPrev">${n.logo ? `<img alt="" src="${esc(n.logo)}" style="width:100%;height:100%;object-fit:contain">` : logoSvg()}</div>
     <input id="aLogo" type="file" accept="image/png,image/jpeg,image/webp" style="flex:1"></div>
     ${n.logo ? '<button class="btn ghost" data-act="sinlogo" style="margin-top:8px">Quitar logo</button>' : ''}
+    <h2>Mensaje de cotización (WhatsApp)</h2>
+    <label for="aSal">Saludo</label><input id="aSal" value="${esc(n.saludo || '')}" placeholder="Te comparto tu cotización de {negocio}">
+    <p class="sub" style="margin-top:4px">{negocio} pone el nombre de tu negocio.</p>
+    <div class="g2"><div><label for="aPct">Anticipo sugerido (%)</label><input id="aPct" type="number" inputmode="numeric" min="0" max="100" value="${n.anticipoPct ?? 50}"></div>
+      <div><label for="aVig">Válida por (días)</label><input id="aVig" type="number" inputmode="numeric" min="0" max="90" value="${n.vigencia ?? 7}"></div></div>
     <h2>Contrato de servicio</h2>
     <div class="g2"><div><label for="aCol">Color del contrato</label><input id="aCol" type="color" value="${esc(n.color || '#4f46e5')}" style="padding:4px;height:48px"></div>
       <div><label>&nbsp;</label><button class="btn ghost full" data-act="nota-ej">Ver cómo queda</button></div></div>

@@ -44,7 +44,7 @@ function pedido(b, {cotizacion = false} = {}) {
   if (!lineas.length && !paquetes.length) throw new HttpError(400, 'Agrega al menos un paquete o artículo');
   const flete = monto(b.flete || 0), anticipo = monto(b.anticipo || 0);
   if (Number.isNaN(flete) || Number.isNaN(anticipo)) throw new HttpError(400, 'Revisa el flete y el anticipo');
-  return {tipo: cotizacion ? 'cotizacion' : 'pedido', cliente, evento: texto(b.evento, 80), ent, rec, lineas, paquetes, flete, anticipo, notas: texto(b.notas, 500)};
+  return {tipo: cotizacion ? 'cotizacion' : 'pedido', cliente, evento: texto(b.evento, 80), ent, rec, lineas, paquetes, flete, anticipo, formaPago: texto(b.formaPago, 30), notas: texto(b.notas, 500)};
 }
 
 function articulo(b) {
@@ -81,7 +81,8 @@ function negocio(b) {
   const logo = String(b?.logo || '');
   if (logo && (!logo.startsWith('data:image/') || logo.length > 400000)) throw new HttpError(400, 'El logo debe ser una imagen de menos de 300 KB');
   const n = {nombre: texto(b?.nombre, 120), giro: texto(b?.giro, 120), tel: texto(b?.tel, 30), dir: texto(b?.dir, 200), logo, clausulas: texto(b?.clausulas, 5000),
-    color: /^#[0-9a-f]{6}$/i.test(b?.color || '') ? b.color : '#4f46e5', casillas: texto(b?.casillas, 600), leyenda: texto(b?.leyenda, 400)};
+    color: /^#[0-9a-f]{6}$/i.test(b?.color || '') ? b.color : '#4f46e5', casillas: texto(b?.casillas, 600), leyenda: texto(b?.leyenda, 400),
+    saludo: texto(b?.saludo, 200), anticipoPct: Math.min(100, Math.max(0, entero(b?.anticipoPct ?? 50) || 0)), vigencia: Math.min(90, Math.max(0, entero(b?.vigencia ?? 7) || 0))};
   if (!n.nombre) throw new HttpError(400, 'Escribe el nombre del negocio');
   return n;
 }

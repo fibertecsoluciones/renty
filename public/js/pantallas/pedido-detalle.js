@@ -4,8 +4,7 @@
 function waLink(p) {
   const n = Store.negocio, t = totales(p);
   if (p.estado === 'Cotización') {
-    const lc = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}${l.det ? '\n   _' + l.det + '_' : ''}`).join('\n');
-    const mc = `*${n.nombre}*\n${p.cliente.nombre ? 'Hola ' + p.cliente.nombre + ', t' : 'T'}e comparto la cotización para el ${fmtDL(p.ent.d)}:\n\n${lc}\nFlete: ${money(p.flete)}\n\n*Total: ${money(t.total)}*\n\nPara apartar se deja el 50% de anticipo. Precios válidos por 7 días, sujetos a disponibilidad.`;
+    const mc = mensajeCotizacion(p);
     return p.cliente.tel.length >= 10 ? `https://wa.me/52${p.cliente.tel}?text=${encodeURIComponent(mc)}` : `https://wa.me/?text=${encodeURIComponent(mc)}`;
   }
   const lin = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}${l.det ? '\n   _' + l.det + '_' : ''}`).join('\n');
@@ -13,6 +12,39 @@ function waLink(p) {
     `*Entrega:* ${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)}\n*Recolección:* ${fmtDL(p.rec.d)}, ${fmtH(p.rec.h)}\n*Dirección:* ${p.cliente.dir}${p.cliente.ref ? ' (' + p.cliente.ref + ')' : ''}\n\n` +
     `${lin}\nFlete: ${money(p.flete)}${t.cargos ? '\nDaños y faltantes: ' + money(t.cargos) : ''}\n\n*Total:* ${money(t.total)}\n*Pagado:* ${money(t.pagado)}\n*Saldo pendiente:* ${money(t.saldo)}\n\nEstado: ${p.estado}. ¡Gracias por tu preferencia!`;
   return `https://wa.me/52${p.cliente.tel}?text=${encodeURIComponent(msg)}`;
+}
+// Mensaje de la cotización: saludo, fecha, lugar, personas, qué incluye, total y anticipo. Las líneas sin dato no salen.
+function mensajeCotizacion(p) {
+  const n = Store.negocio, t = totales(p), L = [];
+  const nom = (p.cliente.nombre || '').split(' ')[0];
+  const saludo = (n.saludo || 'Te comparto tu cotización de {negocio}').replace(/\{negocio\}/gi, `*${n.nombre}*`).replace(/\{cliente\}/gi, nom);
+  L.push(`¡Hola${nom ? ' ' + nom : ''}! 👋 ${saludo} 🎉`, '');
+  L.push(`📅 ${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)}`);
+  if (p.cliente.dir) L.push(`📍 ${p.cliente.dir}${p.cliente.ref ? ' (' + p.cliente.ref + ')' : ''}`);
+  let per = 0;
+  for (const x of p.paquetes || []) { const pq = Store.paquete(x.paquete); per += x.unidad === 'paquete' ? personasDe(x, pq) : x.unidad === 'persona' ? x.cant : 0; }
+  if (per) L.push(`👥 ${per} personas`);
+  const menu = [];
+  for (const x of p.paquetes || []) {
+    const pq = Store.paquete(x.paquete); if (!pq) continue;
+    if (x.unidad === 'paquete' || pq.piezas.length) {
+      L.push('', `🍽 *${x.nombre}*${x.cant > 1 && x.unidad === 'paquete' ? ' × ' + x.cant : ''}`);
+      const det = detallePaq(pq, x) || '';
+      for (const parte of det.split(' · ')) {
+        if (parte.startsWith('Menú: ')) menu.push(parte.slice(6)); else if (parte) for (const r of parte.replace(/^Incluye: /, '').split(/, (?![^(]*\))/)) L.push(`• ${r}`);
+      }
+    } else L.push(`• ${num(x.cant)} ${x.cant === 1 ? x.unidad : plural(x.unidad)} de ${x.nombre.toLowerCase()}`);
+  }
+  for (const l of p.lineas) L.push(`• ${l.cant} ${(Store.item(l.item)?.nombre || 'pieza').toLowerCase()}`);
+  if (menu.length) L.push(`🍴 Menú: ${menu.join(', ')}`);
+  if (p.flete) L.push(`🚚 Flete: ${money(p.flete)}`);
+  L.push('', `💰 *Total: ${money(t.total)}*`);
+  const pct = n.anticipoPct ?? 50;
+  if (pct > 0) L.push(`Para apartar tu fecha: anticipo de ${money(Math.round(t.total * pct / 100 / 10) * 10)}`);
+  L.push('✅ Incluye entrega, montaje y recolección');
+  if (n.vigencia) L.push(`⏳ Cotización válida por ${n.vigencia} día${n.vigencia === 1 ? '' : 's'}`);
+  L.push('', '¿Te la aparto? Responde a este mensaje 😊');
+  return L.join('\n');
 }
 function comprasHtml(p) {
   const L = insumosDe(p);
@@ -74,7 +106,7 @@ function verCotizacion(p) {
   const t = totales(p);
   openSheet('Cotización ' + esc(p.folio), `
     <div class="row" style="justify-content:space-between"><div><div style="font-size:22px;font-weight:700;line-height:1.15">${esc(p.cliente.nombre || 'Sin nombre todavía')}</div><div class="sub">Para el ${fmtDL(p.ent.d)} · no aparta mobiliario</div></div>${pill(p.estado)}</div>
-    <div class="panel" style="margin-top:14px;text-align:center"><div class="sub">Total cotizado</div><div style="font-size:40px;font-weight:800;line-height:1.1">${money(t.total)}</div><div class="sub">Anticipo sugerido ${money(Math.round(t.total / 2 / 10) * 10)}</div></div>
+    <div class="panel" style="margin-top:14px;text-align:center"><div class="sub">Total cotizado</div><div style="font-size:40px;font-weight:800;line-height:1.1">${money(t.total)}</div><div class="sub">Anticipo sugerido ${money(Math.round(t.total * (Store.negocio.anticipoPct ?? 50) / 100 / 10) * 10)}</div></div>
     <button class="btn full" style="background:var(--brand);color:#fff;min-height:54px;font-size:17px;margin-top:12px" data-act="convertir" data-id="${p.id}">El cliente aceptó: convertir en pedido</button>
     <a class="btn wa full" style="margin-top:8px" href="${esc(waLink(p))}" target="_blank" rel="noopener">${WA_ICON}Mandar cotización por WhatsApp</a>
     <h2>Qué incluye</h2>

@@ -58,8 +58,7 @@ function formPedido() {
         ${SUELTAS.filter(([c]) => Store.items.some(it => it.cat === c)).map(([c, l]) => `<button class="chip sm ${p._cat === c ? 'on' : ''}" data-act="f-cat" data-c="${esc(c)}">+ ${esc(l)}</button>`).join('')}</div>
       <details class="fold" id="fSueltas" style="margin-top:10px" ${p.lineas.length || p._cat ? 'open' : ''}><summary><span><b>${p._cat ? esc((SUELTAS.find(([c]) => c === p._cat) || [, p._cat])[1]) : 'Piezas sueltas'}</b><small>Por pieza, sin paquete</small></span></summary><div id="fLin" style="padding:0 14px 6px"></div></details></div>
     <div class="fsec"><b>Cobro</b>
-      <div class="g2"><div><label for="fFl">Flete</label><input id="fFl" type="number" inputmode="decimal" min="0" value="${p.flete}"></div>
-        ${nuevo ? `<div><label for="fAn">Anticipo</label><input id="fAn" type="number" inputmode="decimal" min="0" value="${p._ant || ''}" placeholder="0"></div>` : '<div></div>'}</div>
+      <div class="g2"><div><label for="fFl">Flete</label><input id="fFl" type="number" inputmode="decimal" min="0" value="${p.flete}"></div><div></div></div>
       <input id="fNo" value="${esc(p.notas)}" placeholder="Nota (opcional)" aria-label="Nota" style="margin-top:8px"></div>`;
   syncForm(true);
   const box2 = document.querySelector('#sheetBox .box'); if (box2 && scroll) box2.scrollTop = scroll;
@@ -78,7 +77,6 @@ function readForm() {
   if (v('fRh')) p.rec.h = v('fRh');
   if (v('fFl') !== null) p.flete = Number(v('fFl')) || 0;
   if (v('fNo') !== null) p.notas = v('fNo').trim();
-  if (v('fAn') !== null) p._ant = Number(v('fAn')) || 0;
 }
 function onFormInput(e) {
   const id = e.target.id;
@@ -124,6 +122,7 @@ function setPaq(id, cant, rewrite) {
 const SUELTAS = [['Sillas', 'Solo sillas'], ['Toldos', 'Toldos'], ['Neveras', 'Neveras grandes']];
 function actForm(a, b) {
   if (!draft) return false;
+  if (actAnticipo(a, b)) return true;
   if (a === 'f-cat') { readForm(); draft._cat = draft._cat === b.dataset.c ? '' : b.dataset.c; formPedido(); if (draft._cat) document.getElementById('fSueltas')?.scrollIntoView?.({behavior: 'smooth', block: 'start'}); return true; }
   const id = Number(b.dataset.i || b.dataset.p), x = draft.paquetes.find(y => y.paquete === id);
   switch (a) {
@@ -202,14 +201,24 @@ function detalleFijo(x, pq, lib) {
   const ab = x._ab || {};
   const boton = g => `<button class="chip sm" data-act="f-ab" data-p="${x.paquete}" data-g="${g}">${ab[g] ? 'Listo' : g === 'mas' ? 'Ajustar' : 'Cambiar'}</button>`;
   // "10 × Mesa redonda · mantel Blanco [Cambiar]"
-  const renglon = (g, cs) => {
+  const renglon = (g, cs, k = g) => {
     const main = cs.find(c => tipoPieza(Store.item(c.item)) === g) || cs[0], it = elegida(main), bad = falta(cs);
     const otros = cs.filter(c => c !== main).map(c => { const i = elegida(c), b0 = Store.item(c.item); return `${i.nombre.split(' ')[0].toLowerCase()} ${esc(etiquetaOpcion(i, b0, opcionesPieza(c.item, mesa)))}`; });
-    return `<div class="rs${bad ? ' bad' : ''}"><div><span><b>${cantPieza(x, main)} ×</b> ${esc(it.nombre)}${otros.length ? ' · ' + otros.join(' · ') : ''}</span>${bad ? '<small>No alcanza ese día</small>' : ''}</div>${boton(g)}</div>
-      ${ab[g] ? `<div class="rsd">${[main, ...cs.filter(c => c !== main)].map(fila).join('')}</div>` : ''}`;
+    return `<div class="rs${bad ? ' bad' : ''}"><div><span><b>${cantPieza(x, main)} ×</b> ${esc(it.nombre)}${otros.length ? ' · ' + otros.join(' · ') : ''}</span>${bad ? '<small>No alcanza ese día</small>' : ''}</div>${boton(k)}</div>
+      ${ab[k] ? `<div class="rsd">${[main, ...cs.filter(c => c !== main)].map(fila).join('')}</div>` : ''}`;
   };
   let h = '';
-  if (mesas.length) h += renglon('mesa', mesas);
+  // Cada tipo de mesa en su renglón, con el mantel que le queda (ej. redondas y tablones)
+  const tiposMesa = mesas.filter(c => tipoPieza(Store.item(c.item)) === 'mesa');
+  if (tiposMesa.length > 1) {
+    const usados = new Set();
+    tiposMesa.forEach((m, i) => {
+      const mod = norm(elegida(m).modelo), cs = [m, ...mesas.filter(c => tipoPieza(Store.item(c.item)) === 'mantel' && !usados.has(c) && norm(elegida(c).modelo) === mod)];
+      cs.forEach(c => usados.add(c));
+      if (i === tiposMesa.length - 1) cs.push(...mesas.filter(c => !usados.has(c) && !tiposMesa.includes(c)));
+      h += renglon('mesa', cs, 'mesa' + i);
+    });
+  } else if (mesas.length) h += renglon('mesa', mesas);
   if (sillas.length) h += renglon('silla', sillas);
   const ex = extrasDe(x);
   if (resto.length || ex.length) {
@@ -265,7 +274,6 @@ function erroresPaso(n) {
     if (!p.cliente.nombre) e.push('Escribe el nombre del cliente');
     else if (p.cliente.tel.length < 10) e.push('El WhatsApp debe tener 10 dígitos');
   }
-  if (n === 3 && (!p.id || p._conv) && (p._ant || 0) > totales({...p, pagos: []}).total) e.push('El anticipo es mayor que el total');
   return e;
 }
 function syncForm(rebuild) {
@@ -329,10 +337,47 @@ function faltaTexto(p) {
   if (faltan.length > 2) out.push(`Y falta${faltan.length === 3 ? ' 1 cosa' : `n ${faltan.length - 2} cosas`} más. Prueba otra fecha o menos personas.`);
   return out.join('<br>');
 }
+// Al apartar: "¿Deja anticipo?" con monto, forma de pago y lo que queda debiendo
+const FORMAS = ['Efectivo', 'Transferencia', 'Tarjeta'];
+function ventanaAnticipo() {
+  const p = draft, total = totales({...p, pagos: []}).total;
+  if (p._antSi == null) { p._antSi = true; p._ant = Math.round(total * (Store.negocio.anticipoPct ?? 50) / 100 / 10) * 10; p._forma = p._forma || 'Efectivo'; }
+  modalFn = () => { p._antOk = true; if (!p._antSi) { p._ant = 0; p._forma = ''; } guardarPedido(); };
+  const si = p._antSi;
+  $('#modalBox').innerHTML = `<h3>¿Deja anticipo?</h3><p>Total del pedido: <b>${money(total)}</b></p>
+    <div class="chips"><button class="chip ${si ? 'on' : ''}" data-act="an-si">Sí</button><button class="chip ${si ? '' : 'on'}" data-act="an-no">No, después</button></div>
+    ${si ? `<label for="mAnt">¿Cuánto deja?</label><input id="mAnt" type="number" inputmode="decimal" min="0" value="${p._ant || ''}">
+      <div class="chips" style="margin-top:6px">${[30, 50].map(n => `<button class="chip sm" data-act="an-pct" data-n="${n}">${n}%</button>`).join('')}<button class="chip sm" data-act="an-pct" data-n="100">Todo</button></div>
+      <label>¿Cómo pagó?</label><div class="chips">${FORMAS.map(f => `<button class="chip ${p._forma === f ? 'on' : ''}" data-act="an-forma" data-f="${f}">${f}</button>`).join('')}</div>
+      <p id="mSaldo" class="sub" style="margin-top:10px"></p>` : '<p class="sub" style="margin-top:10px">Queda apartado y el pedido dice cuánto debe hasta que lo liquide.</p>'}
+    <div class="acts"><button class="btn ghost" data-act="m-no">Volver</button><button class="btn pri" data-act="m-si" id="mOk">Apartar</button></div>`;
+  $('#modal').classList.add('open');
+  saldoAnticipo();
+}
+function saldoAnticipo() {
+  const p = draft, total = totales({...p, pagos: []}).total, el = document.getElementById('mAnt'), s = document.getElementById('mSaldo'), ok = document.getElementById('mOk');
+  if (el) p._ant = Math.max(0, Number(el.value) || 0);
+  const mal = p._antSi && p._ant > total;
+  if (s) { s.textContent = mal ? 'El anticipo es mayor que el total' : `Queda debiendo ${money(Math.max(0, total - p._ant))}`; s.style.color = mal ? 'var(--bad)' : ''; }
+  if (ok) ok.disabled = mal;
+}
+function actAnticipo(a, b) {
+  if (!draft || !a.startsWith('an-')) return false;
+  const p = draft, total = totales({...p, pagos: []}).total;
+  saldoAnticipo();
+  if (a === 'an-si') p._antSi = true;
+  if (a === 'an-no') p._antSi = false;
+  if (a === 'an-pct') p._ant = Number(b.dataset.n) === 100 ? total : Math.round(total * Number(b.dataset.n) / 100 / 10) * 10;
+  if (a === 'an-forma') p._forma = b.dataset.f;
+  ventanaAnticipo();
+  return true;
+}
 async function guardarPedido() {
   readForm();
   if ([1, 2, 3].some(k => erroresPaso(k).length)) { syncForm(false); return; }
   const p = draft, nuevo = !p.id || p._conv, btn = $('#fSave'), txt = btn.textContent;
+  if (nuevo && !p._antOk) { p._antSi = null; ventanaAnticipo(); return; }
+  p._antOk = false;
   btn.disabled = true; btn.textContent = 'Guardando…';
   try {
     const r = p._conv ? await Store.convertir(p) : !p.id ? await Store.crearPedido(p) : await Store.actualizarPedido(p);

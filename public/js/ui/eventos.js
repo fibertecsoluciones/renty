@@ -37,7 +37,6 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'mas': case 'menos': { const c = (draft.lineas.find(l => String(l.item) === b.dataset.i) || {}).cant || 0; setCant(b.dataset.i, Math.max(0, c + (a === 'mas' ? 1 : -1)), true); break; }
-    case 'antpct': { readForm(); const t = totales({...draft, pagos: []}).total; draft._ant = Math.round(t * Number(b.dataset.p) / 100 / 10) * 10; if (b.dataset.p === '100') draft._ant = t; $('#fAn').value = draft._ant; syncForm(false); break; }
     case 'ped-guardar': guardarPedido(); break;
     case 'editar': editarPedido(id); break;
     case 'avanzar': { const p = Store.pedido(id), sig = ESTADOS[ESTADOS.indexOf(p.estado) + 1];
@@ -48,7 +47,6 @@ document.addEventListener('click', async e => {
     case 'f-dia': { readForm(); const dias = diasRenta(draft); draft.ent.d = b.dataset.d; draft.rec.d = addDays(draft.ent.d, dias); formPedido(); break; }
     case 'f-dias': readForm(); draft.rec.d = addDays(draft.ent.d, Number(b.dataset.n)); formPedido(); break;
     case 'f-ev': readForm(); draft.evento = b.dataset.e; document.querySelectorAll('[data-act=f-ev]').forEach(c => c.classList.toggle('on', c === b)); break;
-    case 'f-ant': readForm(); draft._ant = Number(b.dataset.v); $('#fAn').value = draft._ant; document.querySelectorAll('[data-act=f-ant]').forEach(c => c.classList.toggle('on', c === b)); syncForm(false); break;
     case 'cotizar': {
       readForm(); b.disabled = true;
       try { const c = await Store.crearPedido({...draft, estado: 'Cotización', _ant: 0}); draft = null; verPedido(c.id); exito('Cotización lista', 'Mándala por WhatsApp. Si el cliente acepta, toca Apartar y queda reservado.', c); }
@@ -89,7 +87,7 @@ document.addEventListener('click', async e => {
     case 'aj-guardar': {
       const n = Store.negocio;
       b.disabled = true;
-      try { await Store.saveNegocio({...n, nombre: $('#aNom').value.trim() || n.nombre, giro: $('#aGiro').value.trim(), tel: $('#aTel').value.trim(), dir: $('#aDir').value.trim(), clausulas: $('#aCla').value.trim() || CLAUSULAS, color: $('#aCol').value, casillas: $('#aCas').value.trim(), leyenda: $('#aLey').value.trim()}); toast('Ajustes guardados'); closeSheet(); }
+      try { await Store.saveNegocio({...n, nombre: $('#aNom').value.trim() || n.nombre, giro: $('#aGiro').value.trim(), tel: $('#aTel').value.trim(), dir: $('#aDir').value.trim(), clausulas: $('#aCla').value.trim() || CLAUSULAS, color: $('#aCol').value, casillas: $('#aCas').value.trim(), leyenda: $('#aLey').value.trim(), saludo: $('#aSal').value.trim(), anticipoPct: parseInt($('#aPct').value, 10) || 0, vigencia: parseInt($('#aVig').value, 10) || 0}); toast('Ajustes guardados'); closeSheet(); }
       catch (e) { b.disabled = false; toast(e.message); }
       break;
     }
@@ -114,5 +112,6 @@ $('#sheetBox').addEventListener('input', onFormInput);
 $('#sheetBox').addEventListener('input', onItemInput);
 view.addEventListener('input', e => { if (e.target.id === 'cBus') filtrarInv(e.target.value); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card[role=button]')) { e.preventDefault(); e.target.click(); } });
+$('#modal').addEventListener('input', e => { if (e.target.id === 'mAnt') saldoAnticipo(); });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['hoy', 'pedidos', 'agenda', 'catalogo'].includes(h) && h !== tab) { tab = h; render(); } });
