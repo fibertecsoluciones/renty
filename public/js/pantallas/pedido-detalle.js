@@ -1,17 +1,22 @@
 'use strict';
 /* Renty · Detalle de pedido, cotización y daños */
 
+// api.whatsapp.com/send en lugar de wa.me: la redirección de wa.me rompe los emojis (salen como �) y los saltos de línea
+function waUrl(tel, texto) {
+  const t = String(tel || '').replace(/\D/g, '');
+  return `https://api.whatsapp.com/send?${t.length >= 10 ? `phone=52${t.slice(-10)}&` : ''}text=${encodeURIComponent(texto.normalize('NFC'))}`;
+}
 function waLink(p) {
   const n = Store.negocio, t = totales(p);
   if (p.estado === 'Cotización') {
     const mc = mensajeCotizacion(p);
-    return p.cliente.tel.length >= 10 ? `https://wa.me/52${p.cliente.tel}?text=${encodeURIComponent(mc)}` : `https://wa.me/?text=${encodeURIComponent(mc)}`;
+    return waUrl(p.cliente.tel, mc);
   }
   const lin = renglones(p).map(l => `• ${l.cant}${unidadTxt(l.cant, l.unidad)} ${l.nombre} – ${money(l.cant * l.precio)}${l.det ? '\n   _' + l.det + '_' : ''}`).join('\n');
   const msg = `*${n.nombre}*\nHola ${p.cliente.nombre}, te compartimos el resumen de tu pedido *${p.folio}* (${p.evento || 'evento'}):\n\n` +
     `*Entrega:* ${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)}\n*Recolección:* ${fmtDL(p.rec.d)}, ${fmtH(p.rec.h)}\n*Dirección:* ${p.cliente.dir}${p.cliente.ref ? ' (' + p.cliente.ref + ')' : ''}\n\n` +
     `${lin}${t.cargos ? '\nDaños y faltantes: ' + money(t.cargos) : ''}\n\n*Total:* ${money(t.total)}\n*Pagado:* ${money(t.pagado)}\n*Saldo pendiente:* ${money(t.saldo)}\n\nEstado: ${p.estado}. ¡Gracias por tu preferencia!`;
-  return `https://wa.me/52${p.cliente.tel}?text=${encodeURIComponent(msg)}`;
+  return waUrl(p.cliente.tel, msg);
 }
 // Mensaje de la cotización: saludo, fecha, lugar, personas, qué incluye, total y anticipo. Las líneas sin dato no salen.
 function mensajeCotizacion(p) {
