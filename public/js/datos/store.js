@@ -21,11 +21,11 @@ const cuerpoPedido = p => ({
   tipo: p.estado === 'Cotización' ? 'cotizacion' : 'pedido',
   cliente: p.cliente, evento: p.evento, ent: p.ent, rec: p.rec,
   lineas: p.lineas.map(l => ({item: Number(l.item), cant: l.cant, precio: l.precio})),
-  paquetes: (p.paquetes || []).map(x => ({paquete: Number(x.paquete), cant: x.cant, precio: x.precio, opcion: x.opcion || '', elige: x.elige || {}, extras: extrasDe(x).map(e => ({n: e.n, cant: e.cant}))})),
+  paquetes: (p.paquetes || []).map(x => ({paquete: Number(x.paquete), cant: x.cant, precio: x.precio, opcion: x.opcion || '', elige: x.elige || {}, ajustes: x.ajustes || {}, extras: extrasDe(x).map(e => ({n: e.n, cant: e.cant}))})),
   flete: p.flete, notas: p.notas, anticipo: p._ant || 0
 });
 const nucleo = p => JSON.stringify([p.cliente.nombre, p.cliente.tel, p.cliente.dir, p.cliente.ref, p.evento, p.ent, p.rec, Number(p.flete), p.notas,
-  p.lineas.map(l => [Number(l.item), l.cant, Number(l.precio)]), (p.paquetes || []).map(x => [Number(x.paquete), x.cant, Number(x.precio), x.opcion || '', x.elige || {}, extrasDe(x).map(e => e.cant)])]);
+  p.lineas.map(l => [Number(l.item), l.cant, Number(l.precio)]), (p.paquetes || []).map(x => [Number(x.paquete), x.cant, Number(x.precio), x.opcion || '', x.elige || {}, x.ajustes || {}, extrasDe(x).map(e => e.cant)])]);
 const danosDe = p => JSON.stringify((p.cargos || []).map(c => [Number(c.item), c.cant]).sort());
 const claveCarga = c => `${c.fecha}|${c.modo}|${c.articulo}`;
 

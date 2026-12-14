@@ -4,24 +4,22 @@ const {query, transaccion} = require('../config/database');
 const {HttpError} = require('../utils/errores');
 
 // Paquetes base de un negocio nuevo (precios y cantidades de ejemplo, el dueño los ajusta).
-// piezas: {código del catálogo base: cantidad por unidad}; con * el cliente elige modelo y color.
-// extras: [nombre, medida, a, b, precio si piden más, tipo] = "a medida cada b unidades".
-const MESEROS = ['Meseros', 'meseros', 1, 25, 450, 'personal'];
+// Paquete con precio fijo: piezas {código del catálogo base: cantidad}; con * se escoge modelo y color al cotizar.
+// extras: [nombre, medida, cantidad, 1, precio si piden más, tipo].
 const BASE = [
-  {nombre: 'Banquete de un tiempo', cat: 'Banquetes', unidad: 'persona', precio: 260,
+  {nombre: 'Banquete de un tiempo (100 personas)', cat: 'Banquetes', unidad: 'paquete', precio: 26000,
     desc: 'Tú disfruta tu evento, nosotros nos encargamos del resto.', incluye: ['Montaje y atención durante el evento'],
-    piezas: {'sp*': 1, 'cm*': 1, mr: 0.1, xl: 0.1, xc: 0.1, lz: 1, cr: 1},
-    extras: [MESEROS, ['Refresco', 'litros', 1, 2, 0, 'bebida'], ['Hielo', 'bolsas', 1, 10, 0, 'bebida'],
-      ['Barbacoa de res', 'kg', 0.25, 1, 0, 'comida'], ['Spaghetti', 'kg', 0.08, 1, 0, 'comida'], ['Salsa verde', 'litros', 0.05, 1, 0, 'comida']]},
-  {nombre: 'Medio banquete', cat: 'Banquetes', unidad: 'persona', precio: 120,
+    piezas: {'sp*': 100, 'cm*': 100, mr: 10, xl: 10, xc: 10, lz: 100, cr: 100},
+    extras: [['Meseros', 'meseros', 4, 1, 450, 'personal'], ['Refresco', 'litros', 50, 1, 0, 'bebida'], ['Hielo', 'bolsas', 10, 1, 0, 'bebida'],
+      ['Barbacoa de res', 'kg', 25, 1, 0, 'comida'], ['Spaghetti', 'kg', 8, 1, 0, 'comida'], ['Salsa verde', 'litros', 5, 1, 0, 'comida']]},
+  {nombre: 'Medio banquete (100 personas)', cat: 'Banquetes', unidad: 'paquete', precio: 12000,
     desc: 'Todo el montaje y servicio, la comida la pone el cliente.', incluye: ['Montaje y atención durante el evento'],
-    piezas: {'sp*': 1, 'cm*': 1, mr: 0.1, xl: 0.1, xc: 0.1, lz: 1, cr: 1}, extras: [MESEROS]},
-  {nombre: 'Mesa con sillas forradas', cat: 'Mesas y sillas', unidad: 'mesa', precio: 380,
+    piezas: {'sp*': 100, 'cm*': 100, mr: 10, xl: 10, xc: 10, lz: 100, cr: 100}, extras: [['Meseros', 'meseros', 4, 1, 450, 'personal']]},
+  {nombre: 'Mesa con sillas forradas', cat: 'Mesas y sillas', unidad: 'paquete', precio: 380,
     desc: 'Mesa redonda de 10 con mantel hasta el piso, cubremantel y sillas con funda.', piezas: {mr: 1, xl: 1, xc: 1, sp: 10, fs: 10}},
-  {nombre: 'Mesa con sillas sencillas', cat: 'Mesas y sillas', unidad: 'mesa', precio: 220,
-    desc: 'Mesa redonda de 10 con mantel y 10 sillas.', piezas: {mr: 1, xr: 1, 'sp*': 10}},
-  {nombre: 'Tablón con mantel', cat: 'Mesas y sillas', unidad: 'tablón', precio: 120, desc: 'Tablón de 2.40 m con mantel, sin sillas.', piezas: {mt: 1, xt: 1}},
-  {nombre: 'Mesa infantil con sillas', cat: 'Mesas y sillas', unidad: 'mesa', precio: 110, desc: 'Mesa infantil con 6 sillas infantiles.', piezas: {mi: 1, si: 6}},
+  {nombre: 'Mesa con sillas sencillas', cat: 'Mesas y sillas', unidad: 'paquete', precio: 220, desc: 'Mesa redonda de 10 con mantel y 10 sillas.', piezas: {mr: 1, xr: 1, 'sp*': 10}},
+  {nombre: 'Tablón con mantel', cat: 'Mesas y sillas', unidad: 'paquete', precio: 120, desc: 'Tablón de 2.40 m con mantel, sin sillas.', piezas: {mt: 1, xt: 1}},
+  {nombre: 'Mesa infantil con sillas', cat: 'Mesas y sillas', unidad: 'paquete', precio: 110, desc: 'Mesa infantil con 6 sillas infantiles.', piezas: {mi: 1, si: 6}},
   {nombre: 'Coffee break', cat: 'Servicios', unidad: 'persona', precio: 65, desc: 'Café, agua, galletas y pan dulce.',
     extras: [['Café', 'kg', 1, 60, 0, 'bebida'], ['Agua', 'litros', 1, 2, 0, 'bebida'], ['Pan dulce', 'piezas', 1, 1, 0, 'comida']]},
   {nombre: 'Mesero independiente', cat: 'Servicios', unidad: 'mesero', precio: 450, desc: 'Mesero por 5 horas.'}

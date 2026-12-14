@@ -41,8 +41,8 @@ function tablaPaquetes(lista) {
   if (!lista.length) return `<div class="empty">${catTab === 'paq' ? 'Aún no tienes paquetes' : 'Aún no tienes servicios'}</div>`;
   return `<div class="tblw"><table class="tbl"><thead><tr><th>${catTab === 'paq' ? 'Paquete' : 'Servicio'}</th><th class="n">Precio</th></tr></thead><tbody>
   ${lista.map(pq => `<tr data-act="pe-abrir" data-id="${pq.id}" tabindex="0"><td><b>${esc(pq.nombre)}</b><small class="clamp">${esc((detallePaq(pq) || pq.desc || '').replace(/^Incluye: /, ''))}</small></td>
-    <td class="n"><b>${money(pq.precio)}</b><small>por ${esc(pq.unidad)}</small></td></tr>`).join('')}</tbody></table></div>
-  <p class="sub" style="margin-top:10px">${catTab === 'paq' ? 'Un paquete aparta sus piezas de bodega solo, según cuántas personas sean.' : 'Los servicios no apartan piezas de bodega (meseros, coffee break).'}</p>`;
+    <td class="n"><b>${money(pq.precio)}</b><small>${pq.unidad === 'paquete' ? 'precio fijo' : 'por ' + esc(pq.unidad)}</small></td></tr>`).join('')}</tbody></table></div>
+  <p class="sub" style="margin-top:10px">${catTab === 'paq' ? 'Cada paquete tiene un precio fijo y aparta de tu bodega lo que incluye.' : 'Los servicios no apartan piezas de bodega (meseros, coffee break).'}</p>`;
 }
 
 /* ---------- Pieza de inventario ---------- */
@@ -63,13 +63,14 @@ function formItem(id) {
 
 /* ---------- Armar un paquete: como un pedido de ejemplo ---------- */
 // Se guarda por unidad (por persona), pero el dueño lo ve y lo escribe "para 100 personas"
-const baseDe = u => (u === 'persona' ? 100 : 1);
+const baseDe = u => (u === 'persona' && pqEd?._servicio ? 100 : 1);
 const ejemploDe = u => (u === 'persona' ? 100 : 10);
 const eligeSolo = it => /silla|moño/i.test(it?.cat || '');   // silla y moño: el color se escoge al cotizar
 function abrirPaquete(id, servicio) {
   const pq = id ? Store.paquete(id) : null;
   const e = pq ? JSON.parse(JSON.stringify(pq)) : {id: '', nombre: '', cat: servicio ? 'Servicios' : 'Paquetes', unidad: servicio ? 'servicio' : 'persona', precio: 0, desc: '', opciones: [], incluye: [], piezas: [], extras: []};
   e._servicio = servicio || (pq && !pq.piezas.length && catTab === 'srv');
+  if (!e._servicio) e.unidad = 'paquete';   // paquete = un precio fijo por todo lo que incluye
   // Renglones: piezas de bodega y extras, con su cantidad por unidad (c)
   e.rows = [...e.piezas.map(p => ({item: p.item, c: p.cant})), ...e.extras.map(x => ({n: x.n, u: x.u, c: x.a / x.b, precio: x.precio, tipo: x.tipo}))];
   pqEd = e;
@@ -88,15 +89,15 @@ function pintarPaquete() {
   };
   openSheet(e.id ? 'Editar ' + esc(e.nombre) : e._servicio ? 'Nuevo servicio' : 'Nuevo paquete', `
     <label for="pe-nom">Nombre</label><input id="pe-nom" value="${esc(e.nombre)}" placeholder="${e._servicio ? 'Ej. Mesero independiente' : 'Ej. Banquete de un tiempo'}">
-    <label for="pe-pre">Precio</label><div class="frs"><input id="pe-pre" type="number" inputmode="decimal" min="0" value="${e.precio || ''}" placeholder="0" style="width:120px"><span>por</span>
-      ${(e._servicio ? ['persona', 'mesero', 'servicio', 'hora'] : ['persona', 'mesa', 'tablón']).map(x => `<button class="chip sm ${u === x ? 'on' : ''}" data-act="pe-uni" data-u="${x}">${x}</button>`).join('')}</div>
-    <div class="ej" id="pe-ej"></div>
+    <label for="pe-pre">Precio</label><div class="frs"><input id="pe-pre" type="number" inputmode="decimal" min="0" value="${e.precio || ''}" placeholder="0" style="width:120px">${e._servicio ? '<span>por</span>' : ''}
+      ${e._servicio ? ['persona', 'mesero', 'servicio', 'hora'].map(x => `<button class="chip sm ${u === x ? 'on' : ''}" data-act="pe-uni" data-u="${x}">${x}</button>`).join('') : '<span>por todo el paquete</span>'}</div>
+    ${e._servicio ? '<div class="ej" id="pe-ej"></div>' : ''}
     ${e._servicio ? '' : `
-    <h3 class="sec" style="margin-top:22px">Para ${N} ${esc(N === 1 ? u : plural(u))}, ¿qué llevas?</h3>
+    <h3 class="sec" style="margin-top:22px">¿Qué incluye?</h3>
     <div class="lrs">${e.rows.map(fila).join('') || '<p class="sub" style="padding:8px 0">Agrega lo que lleva este paquete.</p>'}</div>
     <select id="pe-add" aria-label="Agregar de tu bodega" style="margin-top:10px"><option value="">+ Agregar de mi bodega…</option>${cats.map(c => `<optgroup label="${esc(c)}">${Store.items.filter(i => i.cat === c && !usados.has(i.id)).map(i => `<option value="${i.id}">${esc(i.nombre)}</option>`).join('')}</optgroup>`).join('')}</select>
     <div class="chips wrap" style="margin-top:8px">${EXTRAS.map(x => `<button class="chip sm" data-act="pe-extra" data-k="${x.k}">+ ${x.k}</button>`).join('')}</div>
-    <p class="sub" style="margin-top:12px">Renty saca la cuenta solo: si cotizas ${u === 'persona' ? '50 personas, aparta la mitad' : '3 ' + esc(plural(u)) + ', aparta el triple'}.</p>`}`,
+    <p class="sub" style="margin-top:12px">Al cotizar se aparta esto de tu bodega. El precio y las cantidades se pueden cambiar en cada pedido.</p>`}`,
     `<div class="row" style="flex-wrap:nowrap">${e.id ? `<button class="btn ghost" data-act="pe-borrar" data-id="${e.id}">Quitar</button>` : ''}<button class="btn pri" style="flex:1" data-act="pe-guardar">Guardar</button></div>`);
   vistaPrevia();
 }

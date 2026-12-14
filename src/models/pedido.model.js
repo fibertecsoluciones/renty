@@ -17,7 +17,7 @@ async function armar(db, filas) {
   const ids = filas.map(f => f.id);
   // En orden (no en paralelo) porque dentro de una transacción se usa una sola conexión
   const lin = await db.query('select pedido_id, articulo_id, cantidad, precio, paquete_linea_id from pedido_articulos where pedido_id = any($1) order by id', [ids]);
-  const paq = await db.query('select id, pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion, elecciones, extras from pedido_paquetes where pedido_id = any($1) order by id', [ids]);
+  const paq = await db.query('select id, pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion, elecciones, extras, ajustes from pedido_paquetes where pedido_id = any($1) order by id', [ids]);
   const pag = await db.query('select id, pedido_id, monto, fecha, concepto from pagos where pedido_id = any($1) order by fecha, id', [ids]);
   const dan = await db.query('select d.pedido_id, d.articulo_id, d.cantidad, d.monto, a.nombre from danos d join articulos a on a.id = d.articulo_id where d.pedido_id = any($1) order by d.id', [ids]);
   const his = await db.query('select pedido_id, estado, fecha from pedido_historial where pedido_id = any($1) order by creado_en, id', [ids]);
@@ -34,7 +34,7 @@ async function armar(db, filas) {
     flete: f.flete,
     notas: f.notas,
     lineas: por(lin.rows, f.id).filter(l => l.paquete_linea_id == null).map(l => ({item: l.articulo_id, cant: l.cantidad, precio: l.precio})),
-    paquetes: por(paq.rows, f.id).map(x => ({paquete: x.paquete_id, nombre: x.nombre, unidad: x.unidad, cant: x.cantidad, precio: x.precio, opcion: x.opcion, elige: x.elecciones || {}, extras: x.extras || []})),
+    paquetes: por(paq.rows, f.id).map(x => ({paquete: x.paquete_id, nombre: x.nombre, unidad: x.unidad, cant: x.cantidad, precio: x.precio, opcion: x.opcion, elige: x.elecciones || {}, extras: x.extras || [], ajustes: x.ajustes || {}})),
     // Todas las piezas que aparta el pedido (sueltas + las de sus paquetes)
     reservas: Object.values(por(lin.rows, f.id).reduce((m, l) => { (m[l.articulo_id] ||= {item: l.articulo_id, cant: 0}).cant += l.cantidad; return m; }, {})),
     pagos: por(pag.rows, f.id).map(p => ({id: p.id, m: p.monto, f: p.fecha, n: p.concepto})),
@@ -111,7 +111,11 @@ async function preparar(db, negocioId, d) {
       }
     }
     x.elige = elige;
-    x.piezas = pq.piezas.map(c => ({item: elige[c.item] || c.item, cant: Math.ceil(x.cant * c.cant - 1e-9)}));
+    // Cantidad ajustada a mano para este pedido, o la del paquete
+    const ajustes = {};
+    for (const c of pq.piezas) if (x.ajustes?.[c.item] != null) ajustes[c.item] = x.ajustes[c.item];
+    x.ajustes = ajustes;
+    x.piezas = pq.piezas.map(c => ({item: elige[c.item] || c.item, cant: ajustes[c.item] ?? Math.ceil(x.cant * c.cant - 1e-9)}));
     // Extras (meseros, refresco…): lo calculado por invitados es lo incluido; si piden más, se cobra aparte
     x.extras = pq.extras.map(e => {
       const base = cantidadExtra(x.cant * e.a / e.b, e.u), pedida = x.extras?.find(y => y.n === e.n);
@@ -139,8 +143,8 @@ async function guardarLineas(db, pedidoId, d) {
   }
   for (const x of d.paquetes) {
     const r = await db.query(
-      'insert into pedido_paquetes (pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion, elecciones, extras) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id',
-      [pedidoId, x.paquete, x.nombre, x.unidad, x.cant, x.precio, x.opcion, JSON.stringify(x.elige), JSON.stringify(x.extras)]
+      'insert into pedido_paquetes (pedido_id, paquete_id, nombre, unidad, cantidad, precio, opcion, elecciones, extras, ajustes) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id',
+      [pedidoId, x.paquete, x.nombre, x.unidad, x.cant, x.precio, x.opcion, JSON.stringify(x.elige), JSON.stringify(x.extras), JSON.stringify(x.ajustes)]
     );
     for (const c of x.piezas) {
       if (c.cant > 0) await db.query('insert into pedido_articulos (pedido_id, articulo_id, cantidad, precio, paquete_linea_id) values ($1, $2, $3, 0, $4)', [pedidoId, c.item, c.cant, r.rows[0].id]);

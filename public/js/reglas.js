@@ -38,6 +38,13 @@ function renglones(p) {
 function detallePaq(pq, x) {
   if (!pq) return '';
   const inc = [];
+  if (pq.unidad === 'paquete' && x) {   // paquete de precio fijo: con cantidades
+    for (const c of pq.piezas) { const it = Store.item(x.elige?.[c.item] || c.item), n = cantPieza(x, c); if (it && n) inc.push(`${n} ${it.nombre}`); }
+    for (const e of extrasDe(x)) if (e.tipo !== 'comida' && e.cant) inc.push(`${num(e.cant)} ${medida(e.cant, e.u)}${e.n.toLowerCase() === e.u.toLowerCase() ? '' : ' de ' + e.n.toLowerCase()}`);
+    inc.push(...(pq.incluye || []));
+    const menu = extrasDe(x).filter(e => e.tipo === 'comida' && e.cant).map(e => e.n);
+    return [inc.length ? 'Incluye: ' + inc.join(', ') : '', menu.length ? 'Menú: ' + menu.join(', ') : ''].filter(Boolean).join(' · ');
+  }
   for (const c of pq.piezas) {
     const it = Store.item(x?.elige?.[c.item] || c.item); if (!it) continue;
     const t = c.elegible && x ? it.nombre : it.cat;
@@ -58,13 +65,15 @@ function insumosDe(p) {
   }
   return [...m.values()];
 }
+// Cuántas de una pieza lleva un paquete del pedido: la ajustada a mano o la del paquete
+const cantPieza = (x, c) => (x.ajustes?.[c.item] != null ? Number(x.ajustes[c.item]) : Math.ceil(x.cant * c.cant - 1e-9));
 // Todas las piezas que aparta (sueltas + las de cada paquete, con la silla o color que eligió el cliente)
 function expandir(p) {
   const m = {};
   for (const l of p.lineas) m[l.item] = (m[l.item] || 0) + l.cant;
   for (const x of p.paquetes || []) for (const c of Store.paquete(x.paquete)?.piezas || []) {
     const it = (c.elegible && x.elige?.[c.item]) || c.item;
-    m[it] = (m[it] || 0) + Math.ceil(x.cant * c.cant - 1e-9);
+    m[it] = (m[it] || 0) + cantPieza(x, c);
   }
   return Object.entries(m).map(([item, cant]) => ({item: Number(item), cant}));
 }

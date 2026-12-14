@@ -46,7 +46,7 @@ function formPedido() {
         <div class="g2"><div><label for="fEh">Hora de entrega</label><input id="fEh" type="time" value="${p.ent.h}"></div><div><label for="fRh">Hora de recolección</label><input id="fRh" type="time" value="${p.rec.h}"></div></div>
         <label for="fRd">Fecha de recolección</label><input id="fRd" type="date" value="${p.rec.d}"></details>
       <h2>¿Qué va a rentar?</h2>
-      <div class="pkg">${Store.paquetes.filter(x => x.piezas.length).map(pq => `<button class="${p.paquetes.some(y => y.paquete === pq.id) ? 'on' : ''}" data-act="f-pq" data-i="${pq.id}"><b>${esc(pq.nombre)}</b><span>${money(pq.precio)} por ${esc(pq.unidad)}</span></button>`).join('')}
+      <div class="pkg">${Store.paquetes.filter(x => x.piezas.length).map(pq => `<button class="${p.paquetes.some(y => y.paquete === pq.id) ? 'on' : ''}" data-act="f-pq" data-i="${pq.id}"><b>${esc(pq.nombre)}</b><span>${money(pq.precio)}${pq.unidad === 'paquete' ? '' : ' por ' + esc(pq.unidad)}</span></button>`).join('')}
         ${SUELTAS.filter(([c]) => Store.items.some(it => it.cat === c)).map(([c, l]) => `<button class="${p._cat === c ? 'on' : ''}" data-act="f-cat" data-c="${esc(c)}"><b>${esc(l)}</b><span>${esc(Store.items.filter(it => it.cat === c).map(it => it.modelo || it.nombre).filter((v, i, a) => a.indexOf(v) === i).slice(0, 4).join(', '))}</span></button>`).join('')}</div>
       <div id="fSel"></div>
       ${Store.paquetes.some(x => !x.piezas.length) ? `<h3 class="sec">¿Algo más?</h3>
@@ -97,6 +97,7 @@ function readForm() {
 function onFormInput(e) {
   const id = e.target.id;
   if (!draft || !document.getElementById('wBody')) return;
+  if (id && id.startsWith('pp-')) { const x = draft.paquetes.find(y => y.paquete === Number(id.slice(3))); if (x) x.precio = Math.max(0, Number(e.target.value) || 0); syncForm(false); return; }
   if (id && id.startsWith('pq-')) { setPaq(id.slice(3), Math.max(0, parseInt(e.target.value, 10) || 0), false); return; }
   if (id && id.startsWith('q-')) { setCant(id.slice(2), Math.max(0, parseInt(e.target.value, 10) || 0), false); return; }
   if (id === 'fEd') { const dias = diasRenta(draft); readForm(); draft.rec.d = addDays(draft.ent.d, dias); formPedido(); return; }
@@ -113,6 +114,7 @@ function setCant(item, cant, rewrite) {
 }
 function setPaq(id, cant, rewrite) {
   const x = draft.paquetes.find(y => y.paquete === Number(id)); if (!x) return;
+  if (x.unidad === 'paquete' && x.cant !== cant) x.ajustes = {};   // al cambiar cuántos paquetes, las piezas vuelven a lo del paquete
   x.cant = cant;
   if (rewrite) { const el = document.getElementById('pq-' + id); if (el) el.value = cant || ''; }
   syncForm(false);
@@ -128,7 +130,7 @@ function actForm(a, b) {
     case 'f-pq': {
       if (x) { document.getElementById('bk-' + id)?.scrollIntoView({behavior: 'smooth', block: 'center'}); return true; }
       const pq = Store.paquete(id);
-      draft.paquetes.push({paquete: id, cant: 0, precio: pq.precio, opcion: pq.opciones[0] || '', nombre: pq.nombre, unidad: pq.unidad, elige: {}, extras: []});
+      draft.paquetes.push({paquete: id, cant: pq.unidad === 'paquete' ? 1 : 0, precio: pq.precio, opcion: pq.opciones[0] || '', nombre: pq.nombre, unidad: pq.unidad, elige: {}, extras: [], ajustes: {}});
       b.classList.add('on'); syncForm(true);
       const el = document.getElementById('pq-' + id); if (el) { el.focus(); el.scrollIntoView?.({behavior: 'smooth', block: 'center'}); }
       return true;
@@ -136,6 +138,7 @@ function actForm(a, b) {
     case 'f-pq-quitar': draft.paquetes = draft.paquetes.filter(y => y !== x); document.querySelectorAll(`[data-act=f-pq][data-i="${id}"]`).forEach(c => c.classList.remove('on')); syncForm(true); return true;
     case 'pmas': case 'pmenos': setPaq(id, Math.max(0, x.cant + (a === 'pmas' ? 1 : -1)), true); return true;
     case 'pmas10': setPaq(id, x.cant + Number(b.dataset.n || 10), true); return true;
+    case 'f-aj': { const c = Store.paquete(id).piezas.find(y => y.item === Number(b.dataset.c)); x.ajustes = {...x.ajustes, [c.item]: Math.max(0, cantPieza(x, c) + Number(b.dataset.d) * (Number(b.dataset.s) || 1))}; syncForm(false); return true; }
     case 'f-op': x.opcion = b.dataset.o; syncForm(false); return true;
     case 'f-el': x.elige = {...x.elige, [b.dataset.d]: Number(b.dataset.e)}; syncForm(false); return true;
     case 'f-ex': {
@@ -150,6 +153,13 @@ function actForm(a, b) {
 // Bloque de un paquete elegido: cuántos, silla y color, extras
 function bloquePaq(x) {
   const pq = Store.paquete(x.paquete) || {piezas: [], extras: [], opciones: []};
+  if (x.unidad === 'paquete') return `<div class="blk" id="bk-${x.paquete}">
+    <div class="bh"><div><b>${esc(x.nombre)}</b>${pq.desc ? `<div class="sub">${esc(pq.desc)}</div>` : ''}</div><button class="icon-btn" data-act="f-pq-quitar" data-i="${x.paquete}" aria-label="Quitar ${esc(x.nombre)}">✕</button></div>
+    <div class="g2"><div><label for="pp-${x.paquete}">Precio</label><input id="pp-${x.paquete}" type="number" inputmode="decimal" min="0" value="${x.precio}"></div>
+      <div><label for="pq-${x.paquete}">Cantidad</label><div class="step"><button data-act="pmenos" data-i="${x.paquete}" aria-label="Menos">−</button><input id="pq-${x.paquete}" type="number" inputmode="numeric" min="0" value="${x.cant || ''}" aria-label="Cuántos paquetes"><button data-act="pmas" data-i="${x.paquete}" aria-label="Más">+</button></div></div></div>
+    <p class="sub" style="margin:6px 0 0;font-size:13px">El precio lo puedes cambiar solo para este pedido.</p>
+    <div class="av" id="pa-${x.paquete}"></div>
+    <div id="bx-${x.paquete}"></div></div>`;
   return `<div class="blk" id="bk-${x.paquete}">
     <div class="bh"><div><b>${esc(x.nombre)}</b><div class="sub">${money(x.precio)} por ${esc(x.unidad)}</div></div><button class="icon-btn" data-act="f-pq-quitar" data-i="${x.paquete}" aria-label="Quitar ${esc(x.nombre)}">✕</button></div>
     <label for="pq-${x.paquete}">¿Cuántas ${esc(plural(x.unidad))}?</label>
@@ -158,8 +168,25 @@ function bloquePaq(x) {
     <div class="av" id="pa-${x.paquete}"></div>
     <div id="bx-${x.paquete}"></div></div>`;
 }
+function detalleFijo(x, pq, lib) {
+  let h = `<label>Lleva (ajusta para este pedido)</label><div class="exl">`;
+  for (const c of pq.piezas) {
+    const sel = (c.elegible && x.elige?.[c.item]) || c.item, it = Store.item(sel); if (!it) continue;
+    const n = cantPieza(x, c), L = Math.max(0, lib[sel]), paso = n >= 50 ? 10 : 1;
+    const opciones = c.elegible ? Store.items.filter(o => o.cat === Store.item(c.item)?.cat) : [];
+    h += `<div class="ex"><div><span>${esc(it.nombre)}</span><small class="${n > L ? 'bad' : ''}">${L} libres</small></div>
+      <div class="mini"><button data-act="f-aj" data-p="${x.paquete}" data-c="${c.item}" data-d="-1" data-s="${paso}" aria-label="Menos">−</button><b>${n}</b><button data-act="f-aj" data-p="${x.paquete}" data-c="${c.item}" data-d="1" data-s="${paso}" aria-label="Más">+</button></div></div>`;
+    if (opciones.length > 1) h += `<div class="chips wrap" style="margin:2px 0 8px">${opciones.map(o => `<button class="chip sm ${sel === o.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${o.id}">${esc(o.color || o.nombre)}${o.modelo && o.color ? ` <small>${esc(o.modelo)}</small>` : ''}</button>`).join('')}</div>`;
+  }
+  for (const e of extrasDe(x)) h += `<div class="ex"><div><span>${esc(e.n)}</span><small>${e.tipo === 'comida' ? 'Menú' : e.cant > e.base && e.precio ? `${num(e.cant - e.base)} de más, ${money(e.precio)} c/u` : 'Incluido'}</small></div>
+      <div class="mini"><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="-1" aria-label="Menos ${esc(e.n)}">−</button><b>${num(e.cant)} <small>${esc(medida(e.cant, e.u))}</small></b><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="1" aria-label="Más ${esc(e.n)}">+</button></div></div>`;
+  h += '</div>';
+  if (pq.incluye?.length) h += `<p class="sub" style="margin:8px 0 0;font-size:13px">También incluye: ${esc(pq.incluye.join(', '))}</p>`;
+  return h;
+}
 function detalleBloque(x, lib) {
   const pq = Store.paquete(x.paquete); if (!pq) return '';
+  if (x.unidad === 'paquete') return detalleFijo(x, pq, lib);
   const det = detallePaq(pq, x);
   let h = det ? `<div class="incl">${det.split(' · ').map(t => { const [k, v] = t.split(': '); return `<div><span>${esc(k)}</span>${esc(v)}</div>`; }).join('')}</div>` : '';
   if (pq.opciones.length) h += `<label>¿Cuál prefiere?</label><div class="chips wrap">${pq.opciones.map(o => `<button class="chip ${x.opcion === o ? 'on' : ''}" data-act="f-op" data-p="${x.paquete}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
@@ -210,7 +237,7 @@ function syncForm(rebuild) {
     const usadas = Object.fromEntries(expandir(p).map(l => [l.item, l.cant]));
     if (rebuild && $('#fSel')) $('#fSel').innerHTML = p.paquetes.map(bloquePaq).join('');
     for (const x of p.paquetes) {
-      const n = alcanza(x, lib, usadas), over = x.cant > n;
+      const n = x.unidad === 'paquete' ? Infinity : alcanza(x, lib, usadas), over = x.cant > n;
       const av = document.getElementById('pa-' + x.paquete), bk = document.getElementById('bk-' + x.paquete), bx = document.getElementById('bx-' + x.paquete);
       if (av) { av.textContent = n === Infinity ? (x.cant ? `${money(x.cant * x.precio)}` : '') : over ? `Solo alcanza para ${n}` : `Alcanza para ${n}${x.cant ? ' · ' + money(x.cant * x.precio) : ''}`; av.className = 'av' + (over || n === 0 ? ' bad' : ''); }
       if (bk) bk.classList.toggle('err', over);

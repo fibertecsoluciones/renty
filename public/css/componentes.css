@@ -154,3 +154,6 @@ details.fold>.panel,details.fold>div{margin:0 8px 8px}
 .lr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.lr:last-child{border-bottom:0}
 .lr .ln b{display:block;font-size:15px}.lr .ln small{color:var(--mut);font-size:12px}.lr .ln input{min-height:40px;padding:8px 10px;font-size:15px;margin-bottom:2px}
 .lr .step button{width:38px;height:40px}.lr .step input{width:58px;min-height:40px}
+.ex small.bad{color:var(--bad);font-weight:600}
+.blk .g2 .step{width:100%}.blk .g2 .step input{flex:1;width:0;min-width:36px}.blk .g2 .step button{width:40px;flex:none}.mini b{min-width:48px}.ex>div:first-child{min-width:0}
+.mini{flex:none}.mini button{flex:none}

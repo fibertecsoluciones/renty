@@ -16,7 +16,7 @@ function waLink(p) {
 }
 function comprasHtml(p) {
   const L = insumosDe(p);
-  return L.length ? `<details class="fold" style="margin-top:12px"><summary><span><b>Lista de compras</b><small>Comida, bebidas y personal para ${esc(p.cliente.nombre.split(' ')[0] || 'el evento')}</small></span></summary><div style="padding:4px 14px 12px">${L.map(r => `<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(r.n)}</span><b>${r.cant} ${esc(medida(r.cant, r.u))}</b></div>`).join('')}<p class="sub" style="margin:6px 0 0">Calculado con las cantidades por persona de cada paquete (las cambias en Catálogo).</p></div></details>` : '';
+  return L.length ? `<details class="fold" style="margin-top:12px"><summary><span><b>Lista de compras</b><small>Comida, bebidas y personal para ${esc(p.cliente.nombre.split(' ')[0] || 'el evento')}</small></span></summary><div style="padding:4px 14px 12px">${L.map(r => `<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(r.n)}</span><b>${r.cant} ${esc(medida(r.cant, r.u))}</b></div>`).join('')}<p class="sub" style="margin:6px 0 0">Sale de lo que incluye cada paquete y lo que ajustaste en este pedido.</p></div></details>` : '';
 }
 function verPedido(id) {
   const p = Store.pedido(id); if (!p) return;
