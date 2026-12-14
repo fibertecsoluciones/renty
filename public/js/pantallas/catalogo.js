@@ -2,7 +2,7 @@
 /* Renty · Catálogo: inventario, paquetes y servicios en pestañas */
 
 let catTab = 'inv', catCat = '', pqEd = null;
-const MODELOS = ['Plegable', 'Venecia', 'Crossback', 'Tiffany', 'Redonda', 'Tablón', 'Infantil'];
+const MODELOS = ['Plegable', 'Venecia', 'Crossback', 'Tiffany', 'Redonda', 'Tablón', 'Infantil', 'Cubremantel', 'Cinturón y moño'];
 const UNIDADES = ['persona', 'mesa', 'tablón', 'mesero', 'servicio'];
 // Atajos para agregar lo que no es de bodega (el dueño solo pone el número)
 const EXTRAS = [
@@ -53,7 +53,7 @@ function formItem(id) {
   openSheet(id ? 'Editar pieza' : 'Nueva pieza', `
     <label for="iNom">Nombre</label><input id="iNom" value="${esc(it.nombre)}" placeholder="Ej. Silla Tiffany dorada">
     <label for="iCat">Categoría</label><input id="iCat" list="catList" value="${esc(it.cat)}"><datalist id="catList">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-    <div class="g2"><div><label for="iMod">Tipo o modelo</label><input id="iMod" list="modList" value="${esc(it.modelo || '')}" placeholder="Ej. Tiffany"><datalist id="modList">${MODELOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div class="g2"><div><label for="iMod">${/mantel/i.test(it.cat) ? '¿Para qué mesa?' : 'Tipo o modelo'}</label><input id="iMod" list="modList" value="${esc(it.modelo || '')}" placeholder="Ej. Tiffany"><datalist id="modList">${MODELOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
     <div><label for="iCol">Color</label><input id="iCol" list="colList" value="${esc(it.color || '')}" placeholder="Ej. Dorado"><datalist id="colList">${colores.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div></div>
     <div class="g2"><div><label for="iStock">Cuántas tienes</label><input id="iStock" type="number" inputmode="numeric" min="0" value="${it.stock}"></div>
     <div><label for="iPre">Precio por evento</label><input id="iPre" type="number" inputmode="decimal" min="0" step="0.5" value="${it.precio}"></div></div>
@@ -65,7 +65,7 @@ function formItem(id) {
 // Se guarda por unidad (por persona), pero el dueño lo ve y lo escribe "para 100 personas"
 const baseDe = u => (u === 'persona' && pqEd?._servicio ? 100 : 1);
 const ejemploDe = u => (u === 'persona' ? 100 : 10);
-const eligeSolo = it => /silla|mantel|moño/i.test(it?.cat || '');   // tipo de silla y color de mantel y moño se escogen al cotizar
+const eligeSolo = it => /silla|mesa|mantel|moño/i.test(it?.cat || '');   // tipo de mesa y su mantel, tipo de silla y su moño se escogen al cotizar
 function abrirPaquete(id, servicio) {
   const pq = id ? Store.paquete(id) : null;
   const e = pq ? JSON.parse(JSON.stringify(pq)) : {id: '', nombre: '', cat: servicio ? 'Servicios' : 'Paquetes', unidad: servicio ? 'servicio' : 'persona', precio: 0, desc: '', opciones: [], incluye: [], piezas: [], extras: []};
@@ -83,7 +83,7 @@ function pintarPaquete() {
   const fila = (r, k) => {
     const it = r.item ? Store.item(r.item) : null, v = Math.round(r.c * N * 100) / 100;
     const nombre = it ? `<b>${esc(it.nombre)}</b>` : (r.tipo === 'comida' || r.tipo === 'otro') ? `<input id="rn-${k}" value="${esc(r.n)}" placeholder="${r.tipo === 'comida' ? 'Platillo, ej. Barbacoa de res' : '¿Qué? Ej. Servilletas'}">` : `<b>${esc(r.n)}</b>`;
-    return `<div class="lr"><div class="ln">${nombre}<small>${it ? (eligeSolo(it) ? (esSilla(it) ? 'De bodega · el tipo de silla se escoge al cotizar' : 'De bodega · el color se escoge al cotizar') : 'De bodega') : esc(r.u)}</small></div>
+    return `<div class="lr"><div class="ln">${nombre}<small>${it ? (eligeSolo(it) ? ({silla: 'De bodega · el tipo de silla se escoge al cotizar', mesa: 'De bodega · el tipo de mesa se escoge al cotizar'}[tipoPieza(it)] || 'De bodega · el color se escoge al cotizar') : 'De bodega') : esc(r.u)}</small></div>
       <div class="step"><button data-act="pe-menos" data-k="${k}" aria-label="Menos">−</button><input id="rc-${k}" type="number" inputmode="decimal" min="0" step="any" value="${v || ''}" placeholder="0" aria-label="Cantidad"><button data-act="pe-mas" data-k="${k}" aria-label="Más">+</button></div>
       <button class="icon-btn sm" data-act="pe-quitar" data-k="${k}" aria-label="Quitar">✕</button></div>`;
   };

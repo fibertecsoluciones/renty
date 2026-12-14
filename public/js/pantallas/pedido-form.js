@@ -140,7 +140,16 @@ function actForm(a, b) {
     case 'pmas10': setPaq(id, x.cant + Number(b.dataset.n || 10), true); return true;
     case 'f-aj': { const c = Store.paquete(id).piezas.find(y => y.item === Number(b.dataset.c)); x.ajustes = {...x.ajustes, [c.item]: Math.max(0, cantPieza(x, c) + Number(b.dataset.d) * (Number(b.dataset.s) || 1))}; syncForm(false); return true; }
     case 'f-op': x.opcion = b.dataset.o; syncForm(false); return true;
-    case 'f-el': x.elige = {...x.elige, [b.dataset.d]: Number(b.dataset.e)}; syncForm(false); return true;
+    case 'f-el': {
+      x.elige = {...x.elige, [b.dataset.d]: Number(b.dataset.e)};
+      // Si cambió la mesa, el mantel se ajusta a uno que le quede
+      const pq = Store.paquete(id), mesa = mesaDe(x, pq);
+      for (const c of pq.piezas.filter(z => z.elegible && tipoPieza(Store.item(z.item)) === 'mantel')) {
+        const ops = opcionesPieza(c.item, mesa), cur = x.elige[c.item] || c.item;
+        if (ops.length && !ops.some(o => o.id === cur)) x.elige[c.item] = ops[0].id;
+      }
+      syncForm(false); return true;
+    }
     case 'f-ex': {
       const e = extrasDe(x).find(y => y.n === b.dataset.n), paso = MEDIDA.test(e.u) ? 0.5 : 1;
       const cant = Math.max(0, e.cant + Number(b.dataset.d) * paso);
@@ -169,18 +178,25 @@ function bloquePaq(x) {
     <div id="bx-${x.paquete}"></div></div>`;
 }
 function detalleFijo(x, pq, lib) {
-  let h = `<label>Lleva (ajusta para este pedido)</label><div class="exl">`;
-  for (const c of pq.piezas) {
-    const sel = (c.elegible && x.elige?.[c.item]) || c.item, it = Store.item(sel); if (!it) continue;
-    const n = cantPieza(x, c), L = Math.max(0, lib[sel]), paso = n >= 50 ? 10 : 1;
-    const opciones = c.elegible ? opcionesPieza(c.item) : [], base = Store.item(c.item);
-    h += `<div class="ex"><div><span>${esc(it.nombre)}</span><small class="${n > L ? 'bad' : ''}">${L} libres</small></div>
+  const mesa = mesaDe(x, pq);
+  const fila = c => {
+    const sel = (c.elegible && x.elige?.[c.item]) || c.item, it = Store.item(sel); if (!it) return '';
+    const n = cantPieza(x, c), L = Math.max(0, lib[sel]), paso = n >= 50 ? 10 : 1, base = Store.item(c.item);
+    const ops = c.elegible ? opcionesPieza(c.item, mesa) : [];
+    let h = `<div class="ex"><div><span>${esc(it.nombre)}</span><small class="${n > L ? 'bad' : ''}">${n > L ? `Solo hay ${L} libres` : `${L} libres`}</small></div>
       <div class="mini"><button data-act="f-aj" data-p="${x.paquete}" data-c="${c.item}" data-d="-1" data-s="${paso}" aria-label="Menos">−</button><b>${n}</b><button data-act="f-aj" data-p="${x.paquete}" data-c="${c.item}" data-d="1" data-s="${paso}" aria-label="Más">+</button></div></div>`;
-    if (opciones.length > 1) h += `<div class="elige"><small>${esc(preguntaPieza(c.item))}</small><div class="chips wrap">${opciones.map(o => { const Lo = Math.max(0, lib[o.id]); return `<button class="chip sm ${sel === o.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${o.id}" ${Lo === 0 && sel !== o.id ? 'disabled' : ''}>${esc(etiquetaOpcion(o, base))} <small>${Lo}</small></button>`; }).join('')}</div></div>`;
-  }
-  for (const e of extrasDe(x)) h += `<div class="ex"><div><span>${esc(e.n)}</span><small>${e.tipo === 'comida' ? 'Menú' : e.cant > e.base && e.precio ? `${num(e.cant - e.base)} de más, ${money(e.precio)} c/u` : 'Incluido'}</small></div>
-      <div class="mini"><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="-1" aria-label="Menos ${esc(e.n)}">−</button><b>${num(e.cant)} <small>${esc(medida(e.cant, e.u))}</small></b><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="1" aria-label="Más ${esc(e.n)}">+</button></div></div>`;
-  h += '</div>';
+    // Las opciones que no alcanzan para la cantidad salen en gris
+    if (ops.length > 1) h += `<div class="elige"><small>${esc(preguntaPieza(c.item))}</small><div class="chips wrap">${ops.map(o => { const Lo = Math.max(0, lib[o.id]); return `<button class="chip sm ${sel === o.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${o.id}" ${Lo < n && sel !== o.id ? 'disabled' : ''}>${esc(etiquetaOpcion(o, base, ops))} <small>${Lo}</small></button>`; }).join('')}</div></div>`;
+    return h;
+  };
+  const grupo = t => pq.piezas.filter(c => t.includes(tipoPieza(Store.item(c.item))));
+  const mesas = grupo(['mesa', 'mantel']), sillas = grupo(['silla', 'moño']), resto = pq.piezas.filter(c => !mesas.includes(c) && !sillas.includes(c));
+  let h = '';
+  if (mesas.length) h += `<div class="gp"><b>Mesa</b>${[...mesas].sort((a, b) => (tipoPieza(Store.item(a.item)) === 'mesa' ? -1 : 1)).map(fila).join('')}</div>`;
+  if (sillas.length) h += `<div class="gp"><b>Silla</b>${[...sillas].sort((a, b) => (tipoPieza(Store.item(a.item)) === 'silla' ? -1 : 1)).map(fila).join('')}</div>`;
+  const ex = extrasDe(x);
+  if (resto.length || ex.length) h += `<div class="gp"><b>Además lleva</b>${resto.map(fila).join('')}${ex.map(e => `<div class="ex"><div><span>${esc(e.n)}</span><small>${e.tipo === 'comida' ? 'Menú' : e.cant > e.base && e.precio ? `${num(e.cant - e.base)} de más, ${money(e.precio)} c/u` : 'Incluido'}</small></div>
+      <div class="mini"><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="-1" aria-label="Menos ${esc(e.n)}">−</button><b>${num(e.cant)} <small>${esc(medida(e.cant, e.u))}</small></b><button data-act="f-ex" data-p="${x.paquete}" data-n="${esc(e.n)}" data-d="1" aria-label="Más ${esc(e.n)}">+</button></div></div>`).join('')}</div>`;
   if (pq.incluye?.length) h += `<p class="sub" style="margin:8px 0 0;font-size:13px">También incluye: ${esc(pq.incluye.join(', '))}</p>`;
   return h;
 }
@@ -192,7 +208,7 @@ function detalleBloque(x, lib) {
   if (pq.opciones.length) h += `<label>¿Cuál prefiere?</label><div class="chips wrap">${pq.opciones.map(o => `<button class="chip ${x.opcion === o ? 'on' : ''}" data-act="f-op" data-p="${x.paquete}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   for (const c of pq.piezas.filter(c => c.elegible)) {
     const base = Store.item(c.item); if (!base) continue;
-    const opciones = opcionesPieza(c.item), sel = x.elige?.[c.item] || c.item;
+    const opciones = opcionesPieza(c.item, mesaDe(x, pq)), sel = x.elige?.[c.item] || c.item;
     if (opciones.length < 2) continue;
     h += `<label>${esc(preguntaPieza(c.item))}</label><div class="chips wrap">${opciones.map(it => { const L = Math.max(0, lib[it.id]); return `<button class="chip ${sel === it.id ? 'on' : ''}" data-act="f-el" data-p="${x.paquete}" data-d="${c.item}" data-e="${it.id}" ${L === 0 && sel !== it.id ? 'disabled' : ''}>${esc(it.nombre)} <small>${L} libres</small></button>`; }).join('')}</div>`;
   }

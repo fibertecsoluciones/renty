@@ -11,13 +11,13 @@ const BASE = [
   ['sc', 'Silla crossback madera', 'Sillas', 'Crossback', 'Madera natural', 60, 45, 1200],
   ['st', 'Silla Tiffany chocolate', 'Sillas', 'Tiffany', 'Chocolate', 80, 45, 900],
   ['sd', 'Silla Tiffany dorada', 'Sillas', 'Tiffany', 'Dorado', 40, 50, 950],
-  ['si', 'Silla infantil', 'Infantil', 'Infantil', 'Colores', 60, 10, 200],
+  ['si', 'Silla infantil', 'Sillas', 'Infantil', 'Colores', 60, 10, 200],
   ['mr', 'Mesa redonda 10 personas', 'Mesas', 'Redonda', '', 20, 120, 1800],
   ['mt', 'Tablón rectangular 2.40 m', 'Mesas', 'Tablón', '', 25, 90, 1500],
-  ['mi', 'Mesa infantil', 'Infantil', 'Infantil', 'Colores', 10, 60, 700],
-  ['xr', 'Mantel redondo blanco', 'Mantelería', 'Redondo', 'Blanco', 30, 50, 400],
-  ['xl', 'Mantel largo redondo blanco', 'Mantelería', 'Redondo hasta el piso', 'Blanco', 20, 80, 600],
-  ['xt', 'Mantel rectangular blanco', 'Mantelería', 'Rectangular', 'Blanco', 30, 45, 350],
+  ['mi', 'Mesa infantil', 'Mesas', 'Infantil', 'Colores', 10, 60, 700],
+  ['xr', 'Mantel redondo blanco', 'Mantelería', 'Redonda', 'Blanco', 30, 50, 400],
+  ['xl', 'Mantel largo redondo blanco', 'Mantelería', 'Redonda', 'Blanco', 20, 80, 600],
+  ['xt', 'Mantel para tablón blanco', 'Mantelería', 'Tablón', 'Blanco', 30, 45, 350],
   ['xc', 'Cubremantel rosa', 'Mantelería', 'Cubremantel', 'Rosa', 40, 30, 200],
   ['fs', 'Funda para silla blanca', 'Mantelería', 'Funda', 'Blanco', 200, 12, 150],
   ['lz', 'Juego de loza (plato, cubiertos y vaso)', 'Loza', 'Juego', 'Blanco', 300, 12, 120],
@@ -27,11 +27,13 @@ const BASE = [
   ['cd', 'Moño dorado para silla', 'Moños', 'Cinturón y moño', 'Dorado', 150, 10, 80],
   ['cr', 'Vaso de cristal', 'Cristalería', 'Vaso', 'Transparente', 300, 5, 40],
   ['lg', 'Toldo 10 x 20 m', 'Toldos', '10 x 20 m', 'Blanco', 2, 2800, 15000],
-  ['xd', 'Mantel largo redondo dorado', 'Mantelería', 'Redondo hasta el piso', 'Dorado', 20, 80, 600],
-  ['xn', 'Mantel largo redondo negro', 'Mantelería', 'Redondo hasta el piso', 'Negro', 20, 80, 600],
+  ['xd', 'Mantel largo redondo dorado', 'Mantelería', 'Redonda', 'Dorado', 20, 80, 600],
+  ['xn', 'Mantel largo redondo negro', 'Mantelería', 'Redonda', 'Negro', 20, 80, 600],
   ['xo', 'Cubremantel dorado', 'Mantelería', 'Cubremantel', 'Dorado', 30, 30, 200],
   ['xb', 'Cubremantel blanco', 'Mantelería', 'Cubremantel', 'Blanco', 30, 30, 200],
-  ['cb', 'Moño blanco para silla', 'Moños', 'Cinturón y moño', 'Blanco', 200, 10, 80]
+  ['cb', 'Moño blanco para silla', 'Moños', 'Cinturón y moño', 'Blanco', 200, 10, 80],
+  ['xu', 'Mantel para tablón dorado', 'Mantelería', 'Tablón', 'Dorado', 15, 45, 350],
+  ['xi', 'Mantel infantil de colores', 'Mantelería', 'Infantil', 'Colores', 10, 30, 200]
 ];
 
 async function listar(negocioId) {

@@ -39,7 +39,14 @@ function detallePaq(pq, x) {
   if (!pq) return '';
   const inc = [];
   if (pq.unidad === 'paquete' && x) {   // paquete de precio fijo: con cantidades
-    for (const c of pq.piezas) { const it = Store.item(x.elige?.[c.item] || c.item), n = cantPieza(x, c); if (it && n) inc.push(`${n} ${it.nombre}`); }
+    const ps = pq.piezas.map(c => ({it: Store.item(x.elige?.[c.item] || c.item), n: cantPieza(x, c)})).filter(z => z.it && z.n);
+    const usado = new Set();
+    // "10 mesa redonda con mantel blanco", "100 silla Tiffany dorada con moño rosa"
+    for (const [base, acc, txt] of [['mesa', 'mantel', 'mantel'], ['silla', 'moño', 'moño']]) {
+      const m = ps.find(z => tipoPieza(z.it) === base), a2 = ps.find(z => tipoPieza(z.it) === acc);
+      if (m && a2 && m.n === a2.n) { inc.push(`${m.n} ${m.it.nombre.toLowerCase()} con ${txt} ${norm(a2.it.color) ? a2.it.color.toLowerCase() : a2.it.nombre.toLowerCase()}`); usado.add(m); usado.add(a2); }
+    }
+    for (const z of ps) if (!usado.has(z)) inc.push(`${z.n} ${z.it.nombre.toLowerCase()}`);
     for (const e of extrasDe(x)) if (e.tipo !== 'comida' && e.cant) inc.push(`${num(e.cant)} ${medida(e.cant, e.u)}${e.n.toLowerCase() === e.u.toLowerCase() ? '' : ' de ' + e.n.toLowerCase()}`);
     inc.push(...(pq.incluye || []));
     const menu = extrasDe(x).filter(e => e.tipo === 'comida' && e.cant).map(e => e.n);
@@ -65,18 +72,30 @@ function insumosDe(p) {
   }
   return [...m.values()];
 }
-// Al cotizar: tipo de silla, o color de mantel y moño (misma categoría y mismo modelo). Las mesas no tienen color.
+// Al cotizar: MESA (tipo y color de mantel que le queda) y SILLA (tipo y color de moño). Las mesas no tienen color.
+const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 const esSilla = it => /silla/i.test(it?.cat || '');
-function opcionesPieza(id) {
+const tipoPieza = it => !it ? '' : esSilla(it) ? 'silla' : /mesa/i.test(it.cat) ? 'mesa' : /moño|mono/i.test(it.cat) ? 'moño'
+  : /mantel/i.test(it.cat) && !/cubremantel|funda/i.test(`${it.modelo} ${it.nombre}`) ? 'mantel' : '';
+// Mesa elegida en un paquete del pedido (para saber qué manteles le quedan)
+function mesaDe(x, pq) { const c = pq?.piezas.find(z => tipoPieza(Store.item(z.item)) === 'mesa'); return c ? (x?.elige?.[c.item] || c.item) : null; }
+function opcionesPieza(id, mesa) {
   const b = Store.item(id); if (!b) return [];
-  return Store.items.filter(o => o.cat === b.cat && (esSilla(b) || !b.modelo || o.modelo === b.modelo));
+  const t = tipoPieza(b);
+  if (t === 'silla' || t === 'mesa' || t === 'moño') return Store.items.filter(o => o.cat === b.cat);
+  if (t === 'mantel') { const mod = norm(Store.item(mesa)?.modelo || b.modelo); return Store.items.filter(o => tipoPieza(o) === 'mantel' && norm(o.modelo) === mod); }
+  return Store.items.filter(o => o.cat === b.cat && o.modelo === b.modelo);   // cubremantel, funda: solo cambia el color
 }
 function preguntaPieza(id) {
-  const b = Store.item(id) || {}, t = `${b.cat} ${b.modelo} ${b.nombre}`;
-  if (esSilla(b)) return 'Tipo de silla';
-  return 'Color de ' + (/moño|mono/i.test(t) ? 'moño' : /cubremantel/i.test(t) ? 'cubremantel' : /mantel/i.test(t) ? 'mantel' : (b.modelo || b.cat || '').toLowerCase());
+  const b = Store.item(id) || {};
+  return {silla: 'Tipo de silla', mesa: 'Tipo de mesa', mantel: 'Color de mantel', 'moño': 'Color de moño'}[tipoPieza(b)] || 'Color de ' + (b.modelo || b.cat || '').toLowerCase();
 }
-const etiquetaOpcion = (o, b) => (esSilla(b) ? o.nombre.replace(/^silla\s+/i, '').replace(/^./, c => c.toUpperCase()) : o.color || o.nombre);
+function etiquetaOpcion(o, b, todas) {
+  const t = tipoPieza(b);
+  if (t === 'silla' || t === 'mesa') return o.nombre.replace(/^silla\s+/i, '').replace(/^./, c => c.toUpperCase());
+  const rep = (todas || []).filter(z => norm(z.color) === norm(o.color)).length > 1;
+  return o.color && !rep ? o.color : o.nombre.replace(/^(mantel|moño|cubremantel)\s+/i, '').replace(/^./, c => c.toUpperCase());
+}
 // Cuántas de una pieza lleva un paquete del pedido: la ajustada a mano o la del paquete
 const cantPieza = (x, c) => (x.ajustes?.[c.item] != null ? Number(x.ajustes[c.item]) : Math.ceil(x.cant * c.cant - 1e-9));
 // Todas las piezas que aparta (sueltas + las de cada paquete, con la silla o color que eligió el cliente)

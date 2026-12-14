@@ -171,3 +171,5 @@ details.fold>.panel,details.fold>div{margin:0 8px 8px}
 .ct-c{font-size:10.5px;padding-left:16px}.ct-gr{text-align:center;letter-spacing:.15em;font-size:10.5px;margin-top:16px;color:#444;border-top:2px solid var(--ct);padding-top:6px}
 .nota.ct .fir small{color:#666}
 .elige{margin:0 0 8px}.elige>small{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:2px 0 4px}.chip small{opacity:.6;font-size:11px}
+.gp{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.gp>b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--brandT);margin-bottom:2px}
+.chip:disabled{opacity:.38;text-decoration:line-through;cursor:not-allowed}
