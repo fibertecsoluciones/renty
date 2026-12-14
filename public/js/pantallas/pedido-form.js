@@ -29,7 +29,7 @@ function clientesPrevios() {
 function formPedido() {
   const p = draft, nuevo = !p.id || p._conv;
   const box = document.querySelector('#sheetBox .box'), scroll = box && document.getElementById('wBody') ? box.scrollTop : 0;
-  openSheet(p._conv ? 'Apartar ' + esc(p.folio) : nuevo ? 'Nueva cotización' : 'Editar ' + esc(p.folio), `<div id="wBody"></div>`,
+  openSheet(p._conv ? 'Apartar ' + esc(p.folio) : nuevo ? 'Nueva cotización' : (p.estado === 'Cotización' ? 'Editar cotización ' : 'Editar pedido ') + esc(p.folio), `<div id="wBody"></div>`,
     `<div id="fErr"></div><div class="row" style="flex-wrap:nowrap;gap:8px"><div style="flex:1 1 auto;min-width:0"><div class="sub" style="font-size:13px">Total</div><div id="fTotal" style="font-size:22px;font-weight:700;line-height:1.1;white-space:nowrap"></div><div id="fResta" class="sub" style="font-size:12px"></div></div>
      ${!p.id ? `<button class="btn wa" data-act="cotizar" id="fCot" style="flex:none;padding:0 12px"><svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Enviar</button>` : ''}
      <button class="btn acc" id="fSave" data-act="ped-guardar" style="flex:none;min-width:110px">${nuevo ? 'Apartar' : 'Guardar'}</button></div>`);
@@ -310,7 +310,7 @@ function syncForm(rebuild) {
     <div><span>${p.id ? 'Pagado' : 'Anticipo'}</span><span>${money(t.pagado)}</span></div>
     <div class="big"><span>Saldo pendiente</span><span class="saldo">${money(Math.max(0, t.total - t.pagado))}</span></div>`;
   // Para enviar la cotización basta con qué y cuándo; para apartar también el cliente
-  const e1 = erroresPaso(1), todos = [...e1, ...erroresPaso(2), ...erroresPaso(3)];
+  const e1 = erroresPaso(1), todos = p.estado === 'Cotización' && !p._conv ? e1 : [...e1, ...erroresPaso(2), ...erroresPaso(3)];
   const stock = e1.some(e => e.includes('libres'));
   $('#fErr').innerHTML = stock ? `<div class="warnbox">${faltaTexto(p)}</div>` : todos.length && (p.paquetes.length || p.lineas.length) ? `<p class="sub" style="margin:0 0 8px">${esc(todos[0])}</p>` : '';
   $('#fSave').disabled = todos.length > 0;
@@ -374,7 +374,7 @@ function actAnticipo(a, b) {
 }
 async function guardarPedido() {
   readForm();
-  if ([1, 2, 3].some(k => erroresPaso(k).length)) { syncForm(false); return; }
+  if ((p0 => p0.estado === 'Cotización' && !p0._conv ? [1] : [1, 2, 3])(draft).some(k => erroresPaso(k).length)) { syncForm(false); return; }
   const p = draft, nuevo = !p.id || p._conv, btn = $('#fSave'), txt = btn.textContent;
   if (nuevo && !p._antOk) { p._antSi = null; ventanaAnticipo(); return; }
   p._antOk = false;

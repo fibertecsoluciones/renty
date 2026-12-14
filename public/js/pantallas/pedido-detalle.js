@@ -70,6 +70,7 @@ function verPedido(id) {
       <a class="btn wa" href="${esc(waLink(p))}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>WhatsApp</a>
       <button class="btn pri" data-act="nota" data-id="${p.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Contrato PDF</button>
     </div>
+    ${p.estado !== 'Cancelado' ? `<button class="btn ghost full" data-act="editar" data-id="${p.id}" style="margin-top:8px">Editar pedido</button>` : ''}
     <h2>Cuándo y dónde</h2>
     <dl class="kv">
       <dt>Entrega</dt><dd>${fmtDL(p.ent.d)}, ${fmtH(p.ent.h)}</dd>
@@ -95,7 +96,6 @@ function verPedido(id) {
     <details class="fold" style="margin-top:22px"><summary><span><b>Más opciones</b><small>Editar, corregir estado, pagos e historial</small></span></summary>
     <div style="padding:6px 2px">
     <div class="acts" style="margin-top:0">
-      <button class="btn ghost" data-act="editar" data-id="${p.id}">Editar pedido</button>
       ${i > 0 ? `<button class="btn ghost" data-act="regresar" data-id="${p.id}">Regresar un paso</button>` : p.estado !== 'Cancelado' ? `<button class="btn bad" data-act="cancelar" data-id="${p.id}">Cancelar pedido</button>` : '<span></span>'}
     </div>
     <button class="btn ghost full" style="margin-top:8px;color:var(--bad)" data-act="borrar-ped" data-id="${p.id}">Borrar pedido</button>
@@ -113,6 +113,7 @@ function verCotizacion(p) {
     <div class="panel" style="margin-top:14px;text-align:center"><div class="sub">Total cotizado</div><div style="font-size:40px;font-weight:800;line-height:1.1">${money(t.total)}</div><div class="sub">Anticipo sugerido ${money(Math.round(t.total * (Store.negocio.anticipoPct ?? 50) / 100 / 10) * 10)}</div></div>
     <button class="btn full" style="background:var(--brand);color:#fff;min-height:54px;font-size:17px;margin-top:12px" data-act="convertir" data-id="${p.id}">El cliente aceptó: convertir en pedido</button>
     <a class="btn wa full" style="margin-top:8px" href="${esc(waLink(p))}" target="_blank" rel="noopener">${WA_ICON}Mandar cotización por WhatsApp</a>
+    <button class="btn ghost full" style="margin-top:8px" data-act="editar" data-id="${p.id}">Editar cotización</button>
     <h2>Qué incluye</h2>
     <table>${renglones(p).map(l => `<tr><td>${l.cant}${esc(unidadTxt(l.cant, l.unidad))}</td><td>${esc(l.nombre)}${l.det ? `<div class="sub" style="font-size:13px">${esc(l.det)}</div>` : ''}</td><td class="n">${money(l.cant * l.precio)}</td></tr>`).join('')}<tr><td></td><td>Flete <small class="sub">(solo tú lo ves)</small></td><td class="n">${money(p.flete)}</td></tr></table>
     <button class="btn bad full" style="margin-top:18px" data-act="borrar-cot" data-id="${p.id}">Borrar cotización</button>
